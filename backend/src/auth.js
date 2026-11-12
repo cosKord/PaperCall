@@ -71,7 +71,7 @@ export async function createAppSession(accessToken, branch) {
 
   const token = secureToken();
   const session = await prisma.session.create({
-    data: { tokenHash: sha256(token), userId: user.id, expiresAt: new Date(Date.now() + 7 * 86400000) },
+    data: { tokenHash: sha256(token), userId: user.id, expiresAt: new Date(Date.now() + 86400000) },
   });
   return { token, userId: user.id, needsBranch: false, adminVerified: session.adminVerified };
 }

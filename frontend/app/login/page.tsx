@@ -59,6 +59,22 @@ export default function LoginPage() {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+
+    void apiFetch<Me>("/api/me")
+      .then(() => {
+        if (active) router.replace("/rooms");
+      })
+      .catch(() => {
+        // No valid app session; remain on the login page.
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [router]);
+
   const finishAuthentication = useCallback(async (accessToken: string, selectedBranch?: string) => {
     const result = await apiFetch<SessionExchangeResponse>("/api/auth/supabase-session", {
       method: "POST",
@@ -75,7 +91,7 @@ export default function LoginPage() {
     setPendingAccessToken(null);
     const user = await apiFetch<Me>("/api/me");
     if (user.role === "admin" && !user.admin_verified) setStep("admin");
-    else router.push("/rooms");
+    else router.replace("/rooms");
   }, [router]);
 
   useEffect(() => {
@@ -166,7 +182,7 @@ export default function LoginPage() {
         method: "POST",
         body: JSON.stringify({ code: adminCode }),
       });
-      router.push("/rooms");
+      router.replace("/rooms");
     } catch (authError) {
       setError(authError instanceof Error ? authError.message : "Could not verify admin access");
     } finally {
@@ -178,7 +194,7 @@ export default function LoginPage() {
     setError(null);
     setNotice(null);
     if (step === "account") {
-      router.push("/");
+      router.replace("/");
       return;
     }
     if (step === "branch") {

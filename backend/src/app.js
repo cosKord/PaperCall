@@ -126,8 +126,8 @@ app.post("/api/auth/supabase-session", async (request, reply) => {
   const session = await createAppSession(body.access_token, body.branch);
   if (session.needsBranch) return { ok: true, needs_branch: true };
   const secure = !pilotMode;
-  reply.setCookie("session", session.token, { httpOnly: true, secure, sameSite: "strict", maxAge: 7 * 86400, path: "/" });
-  reply.setCookie("csrf", secureToken(24), { httpOnly: false, secure, sameSite: "strict", maxAge: 7 * 86400, path: "/" });
+  reply.setCookie("session", session.token, { httpOnly: true, secure, sameSite: "strict", maxAge: 86400, path: "/" });
+  reply.setCookie("csrf", secureToken(24), { httpOnly: false, secure, sameSite: "strict", maxAge: 86400, path: "/" });
   return { ok: true, needs_branch: false, admin_verified: session.adminVerified };
 });
 

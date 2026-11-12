@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { PiixButton, PiixPal, PiixReveal, PiixSprite } from "@/components/piixpal";
+import { PiixButton, PiixPal, PiixSprite } from "@/components/piixpal";
 
 import { BrandName } from "@/components/brand-name";
 import { ArrowRight, Check, Coins } from "@/components/icons";
@@ -19,9 +19,7 @@ const exampleStake = 40;
 
 export default function LandingPage() {
   return (
-    <PiixReveal className="block min-h-screen w-full" pattern="dither" palette="candy" pixel="10">
-      <div className="shot min-h-screen w-full">
-        <main id="top" className="min-h-screen overflow-x-clip bg-paper">
+    <main id="top" className="min-h-screen overflow-x-clip bg-paper">
         <LandingNavbar>
           <Link
             className="group inline-flex items-center gap-2.5 text-[1.08rem] font-black tracking-tight no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet"
@@ -223,8 +221,6 @@ export default function LandingPage() {
           </article>
         </section>
         <SiteFooter />
-        </main>
-      </div>
-    </PiixReveal>
+    </main>
   );
 }
