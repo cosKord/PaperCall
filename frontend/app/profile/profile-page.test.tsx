@@ -67,7 +67,7 @@ describe("ProfilePage", () => {
     render(<ProfilePage />);
     await user.click(await screen.findByRole("button", { name: /log out/i }));
     expect(apiMock).toHaveBeenCalledWith("/api/auth/logout", { method: "POST" });
-    expect(replace).toHaveBeenCalledWith("/login", { transitionTypes: ["nav-back"] });
+    expect(replace).toHaveBeenCalledWith("/login");
   });
 
   it("redirects an unauthenticated visitor", async () => {

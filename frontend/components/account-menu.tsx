@@ -1,18 +1,18 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { apiFetch } from "@/lib/api-client";
+import { PiixButton } from "@/components/piixpal";
 import { RankIcon, rankName } from "@/components/rank-icons";
+import { minecraftBold } from "@/lib/fonts";
 
-export function AccountMenu({ username, xp: initialXp = 0 }: { username: string; xp?: number }) {
+export function AccountMenu({ username, xp = 0 }: { username: string; xp?: number }) {
   const router = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [xp, setXp] = useState(initialXp);
   const level = Math.min(Math.floor(xp / 100), 4);
   const progress = level === 4 ? 100 : xp % 100;
 
@@ -31,26 +31,11 @@ export function AccountMenu({ username, xp: initialXp = 0 }: { username: string;
     };
   }, []);
 
-  useEffect(() => {
-    if (!open) return;
-    let current = true;
-    apiFetch<{ user: { xp: number } }>("/api/profile")
-      .then((profile) => {
-        if (current) setXp(profile.user.xp);
-      })
-      .catch(() => {
-        // Keep the latest XP already available from the authenticated user.
-      });
-    return () => {
-      current = false;
-    };
-  }, [open]);
-
   async function signOut() {
     setSigningOut(true);
     try {
       await apiFetch("/api/auth/logout", { method: "POST" });
-      router.replace("/login", { transitionTypes: ["nav-back"] });
+      router.replace("/login");
     } finally {
       setSigningOut(false);
     }
@@ -70,19 +55,17 @@ export function AccountMenu({ username, xp: initialXp = 0 }: { username: string;
       </button>
       {open && (
         <div className="absolute right-0 top-full z-40 mt-2 w-[min(19rem,calc(100vw-24px))] border-2 border-ink bg-surface p-3 text-ink shadow-[3px_3px_0_#111]" role="menu" aria-label="Account menu">
-          <p className="mb-2 mt-0 truncate font-extrabold">{username}</p>
-          <p className="mb-1 mt-0 flex items-center justify-between gap-3 text-xs font-bold">
-            <span className="inline-flex items-center gap-1.5 rounded-md border-2 border-ink bg-[#e7e0ff] px-1.5 py-1 text-[#4e3c9a]"><RankIcon level={level} className="size-6 p-1" /><span>{rankName(level)}</span></span><span>{xp} XP</span>
+          <p className={`${minecraftBold.className} mb-2 mt-0 truncate text-xl`}>@{username}</p>
+          <p className="mb-3 mt-0 flex items-center font-bold">
+            <span className={`${minecraftBold.className} rank-badge inline-flex items-center gap-1.5 px-2 py-1 text-sm text-[#4e3c9a]`}><RankIcon level={level} className="size-6 p-1" /><span>{rankName(level)}</span></span>
           </p>
-          <div className="h-1.5 overflow-hidden border border-ink bg-white" role="progressbar" aria-label="Progress to next level" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-            <span className="block h-full bg-acid" style={{ width: `${progress}%` }} />
-          </div>
-          <p className="mb-2 mt-1 text-center text-xs text-ink-soft">
+          <div className="opacity-90" role="progressbar" aria-label="Progress to next level" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `<piix-progress value="${progress}"></piix-progress>` }} />
+          <p className="mb-3 mt-1 text-center font-mono text-xs font-bold text-ink-soft">
             {level === 0 ? "Start grinding boy" : level === 4 ? "Top level reached" : `${100 - progress} XP to ${rankName(level + 1)}`}
           </p>
-          <div className="-mx-1 border-t border-ink/20 pt-1">
-            <Link className="block px-2 py-1.5 text-sm font-bold text-ink no-underline hover:bg-paper focus-visible:bg-paper focus-visible:outline-none" href="/profile" transitionTypes={["nav-forward"]} role="menuitem" onClick={() => setOpen(false)}>Profile</Link>
-            <button className="block w-full px-2 py-1.5 text-left text-sm font-bold text-danger hover:bg-[#fff0ed] focus-visible:bg-[#fff0ed] focus-visible:outline-none disabled:cursor-wait disabled:opacity-60" onClick={() => void signOut()} disabled={signingOut} role="menuitem" type="button">{signingOut ? "Signing out…" : "Sign out"}</button>
+          <div className="flex items-center justify-center gap-4 border-t-2 border-ink pt-3">
+            <PiixButton className={`${minecraftBold.className} text-sm`} onClick={() => { setOpen(false); router.push("/profile"); }} role="menuitem" size="sm" tone="paper" type="button">Profile</PiixButton>
+            <PiixButton className={`${minecraftBold.className} text-sm`} onClick={() => void signOut()} disabled={signingOut} role="menuitem" size="sm" tone="coral" type="button">{signingOut ? "Signing out…" : "Sign out"}</PiixButton>
           </div>
         </div>
       )}

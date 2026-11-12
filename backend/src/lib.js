@@ -30,6 +30,11 @@ export const timingSafeEqual = (a, b) => {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 };
 
+// Hold the player's row lock until the debit and its ledger entry commit.
+export async function lockWallet(tx, userId) {
+  await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR NO KEY UPDATE`;
+}
+
 export async function balance(db, userId) {
   const result = await db.ledger.aggregate({ where: { userId }, _sum: { amount: true } });
   return result._sum.amount || 0;

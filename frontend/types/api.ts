@@ -15,6 +15,12 @@ export interface Me {
   admin_verified: boolean;
 }
 
+export interface BetReceipt {
+  id: number;
+  receipt_time: string;
+  balance: number;
+}
+
 export interface WelcomeGrantResponse {
   granted: boolean;
   amount: number;
@@ -23,7 +29,6 @@ export interface WelcomeGrantResponse {
 
 export interface TimeResponse {
   now: string;
-  pilot_admin_code_enabled: boolean;
 }
 
 export interface MarketSummary {
@@ -48,7 +53,6 @@ export interface Topic {
   my_bet?: MyBet;
   outcome?: SettlementOutcome;
   pool?: Record<BetSide, number>;
-  max_stake: number;
 }
 
 export interface MarketDetail {
@@ -59,7 +63,6 @@ export interface MarketDetail {
   ends_at: string | null;
   lockout_at: string;
   status: MarketStatus;
-  grant_pts: number;
   legacy: boolean;
   paper_available?: boolean;
   topics: Topic[];

@@ -3,8 +3,9 @@
 import { FormEvent, useMemo, useState } from "react";
 import Link from "next/link";
 
-import { Flag, Lock, Plus, Upload } from "@/components/icons";
+import { Flag, Lock, Plus, Trash, Upload } from "@/components/icons";
 import { MarketSchedule } from "@/components/market-schedule";
+import { PiixButton } from "@/components/piixpal";
 import { PoolDistribution } from "@/components/pool-distribution";
 import { apiFetch } from "@/lib/api-client";
 import type { MarketDetail, SettlementOutcome, SettlementPreview } from "@/types/api";
@@ -30,6 +31,7 @@ export function AdminSubject({
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  const [scrapping, setScrapping] = useState(false);
   const allSelected = useMemo(
     () =>
       market.topics.length > 0 &&
@@ -72,6 +74,30 @@ export function AdminSubject({
       setError(
         addError instanceof Error ? addError.message : "Could not add market",
       );
+    }
+  }
+
+  async function scrapDraft() {
+    if (
+      !window.confirm(
+        `Scrap the draft subject "${market.subject}"? This permanently removes the draft and every topic inside it.`,
+      )
+    )
+      return;
+
+    setError(null);
+    setMessage(null);
+    setScrapping(true);
+    try {
+      await apiFetch(`/api/admin/markets/${market.id}`, { method: "DELETE" });
+      await onRefresh();
+    } catch (scrapError) {
+      setError(
+        scrapError instanceof Error
+          ? scrapError.message
+          : "Could not scrap draft subject",
+      );
+      setScrapping(false);
     }
   }
 
@@ -154,7 +180,6 @@ export function AdminSubject({
             <Link
               className="no-underline hover:underline"
               href={`/rooms/${market.id}`}
-              transitionTypes={["nav-forward"]}
             >
               {market.subject}
             </Link>
@@ -248,20 +273,24 @@ export function AdminSubject({
               <option value="low">Topic</option>
               <option value="high">Specific question</option>
             </select>
-            <button className={buttonClass}>Add topic</button>
+            <PiixButton className="text-base font-black" tone="lime" type="submit">
+              Add topic
+            </PiixButton>
           </form>
         )}
 
         <footer className="mt-6 flex flex-wrap gap-2 border-t-2 border-ink pt-5">
           {market.status === "draft" && (
             <>
-              <button
-                className={buttonClass}
+              <PiixButton
+                className="text-lg font-black"
                 onClick={() => setAdding((value) => !value)}
+                size="lg"
+                tone="lime"
+                type="button"
               >
-                <Plus />
-                Add topic
-              </button>
+                <span className="inline-flex items-center gap-2"><Plus /> Add topic</span>
+              </PiixButton>
               <button
                 className="inline-flex min-h-11 items-center gap-2 border-2 border-ink bg-white px-3 py-2 font-bold shadow-[3px_3px_0_#111]"
                 onClick={() =>
@@ -274,6 +303,16 @@ export function AdminSubject({
                 <Flag />
                 Publish room
               </button>
+              <PiixButton
+                className="text-lg font-black"
+                disabled={scrapping}
+                onClick={() => void scrapDraft()}
+                size="lg"
+                tone="coral"
+                type="button"
+              >
+                <span className="inline-flex items-center gap-2"><Trash /> {scrapping ? "Scrapping…" : "Scrap draft"}</span>
+              </PiixButton>
             </>
           )}
           {market.status === "open" && (

@@ -13,6 +13,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.118.0",
     "next": "16.4.3",
+    "piixpal": "^0.4.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },

@@ -31,7 +31,6 @@ model User {
   bugReports            BugReport[]
   bets                  Bet[]
   ledgerEntries         Ledger[]
-  grantClaims           GrantClaim[]
   auditEntries          AuditLog[]     @relation("AuditActor")
 
   @@map("users")
@@ -75,7 +74,6 @@ model Market {
   startsAt          DateTime           @map("starts_at") @db.Timestamptz(3)
   endsAt            DateTime?          @map("ends_at") @db.Timestamptz(3)
   lockoutAt         DateTime           @map("lockout_at") @db.Timestamptz(3)
-  grantPts          Int                @map("grant_pts")
   homeBranches      Json               @map("home_branches")
   minStake          Int                @default(1) @map("min_stake")
   awayMinStake      Int                @default(10) @map("away_min_stake")
@@ -87,7 +85,6 @@ model Market {
   branchExams       BranchExam[]
   topics            Topic[]
   ledgerEntries     Ledger[]
-  grantClaims       GrantClaim[]
   settlementPreview SettlementPreview?
 
   @@map("markets")
@@ -145,16 +142,6 @@ model Ledger {
   bet       Bet?     @relation(fields: [betId], references: [id], onDelete: Restrict)
 
   @@map("ledger")
-}
-
-model GrantClaim {
-  userId   Int    @map("user_id")
-  marketId Int    @map("market_id")
-  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  market   Market @relation(fields: [marketId], references: [id], onDelete: Cascade)
-
-  @@id([userId, marketId])
-  @@map("grant_claims")
 }
 
 model AuditLog {

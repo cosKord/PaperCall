@@ -7,6 +7,7 @@ import { useState } from "react";
 import { AccountMenu } from "@/components/account-menu";
 import { Coins } from "@/components/icons";
 import { BrandName } from "@/components/brand-name";
+import { PiixGlowButton } from "@/components/piixpal";
 import { displayName } from "@/lib/branches";
 import type { Me, WelcomeGrantResponse } from "@/types/api";
 import { apiFetch } from "@/lib/api-client";
@@ -16,18 +17,14 @@ const claimCardClass =
 
 export function DashboardHeader({
   user,
-  showWelcomeGrant = false,
+  onWelcomeClaimed,
   xp,
 }: {
   user: Me;
-  showWelcomeGrant?: boolean;
+  onWelcomeClaimed?: (balance: number) => void;
   xp?: number;
 }) {
   const name = user.username || displayName(user.email);
-  const [balanceState, setBalanceState] = useState({
-    userId: user.id,
-    balance: user.balance,
-  });
   const [claiming, setClaiming] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
   const [claimMessage, setClaimMessage] = useState<string | null>(null);
@@ -35,10 +32,9 @@ export function DashboardHeader({
   const [claimCompleted, setClaimCompleted] = useState(false);
   const [successDismissed, setSuccessDismissed] = useState(false);
 
-  const balance =
-    balanceState.userId === user.id ? balanceState.balance : user.balance;
+  const balance = user.balance;
   const canClaimWelcomeGrant =
-    showWelcomeGrant &&
+    onWelcomeClaimed &&
     user.role === "player" &&
     user.welcome_grant_available === true;
 
@@ -51,7 +47,7 @@ export function DashboardHeader({
         "/api/welcome-grant/claim",
         { method: "POST" },
       );
-      setBalanceState({ userId: user.id, balance: result.balance });
+      onWelcomeClaimed?.(result.balance);
       setClaimMessage(
         result.granted
           ? "Your 1,000 starting points are ready to use."
@@ -76,7 +72,6 @@ export function DashboardHeader({
       <Link
         className="flex items-center gap-2.5 font-black no-underline"
         href="/rooms"
-        transitionTypes={["nav-back"]}
         aria-label="PaperCall dashboard"
       >
         <Image className="size-[34px] border-2 border-ink shadow-[2px_2px_0_#111]" src="/images/papercall-logo.png" alt="" width={34} height={34} priority />
@@ -86,13 +81,15 @@ export function DashboardHeader({
       <div className="flex items-center gap-3">
         {user.role === "player" && (
           <div className="relative">
-            <div
-              className="flex min-h-11 min-w-[142px] items-center justify-center gap-2 border-2 border-ink bg-acid px-3.5 py-2 text-ink shadow-[3px_3px_0_#111] max-sm:min-w-0"
-              aria-label={`Balance: ${balance} points`}
-            >
-              <Coins />
-              <strong>{balance.toLocaleString()} pts</strong>
-            </div>
+            <PiixGlowButton size="sm"palette="violet" look="chrome" pixel="2">
+              <span
+                className="inline-flex items-center justify-center gap-2 font-bold"
+                aria-label={`Balance: ${balance} points`}
+              >
+                <Coins />
+                <strong>{balance.toLocaleString()} pts</strong>
+              </span>
+            </PiixGlowButton>
 
             {canClaimWelcomeGrant && !dismissed && !claimCompleted && (
               <section

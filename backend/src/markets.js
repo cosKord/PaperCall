@@ -1,4 +1,4 @@
-import { badRequest, balance, loadBranches, marketPhase, prisma } from "./lib.js";
+import { badRequest, balance, loadBranches, lockWallet, marketPhase, prisma } from "./lib.js";
 
 export async function createMarket(adminId, body) {
   const availableBranches = await loadBranches();
@@ -21,22 +21,49 @@ export async function createMarket(adminId, body) {
   const lastStart = new Date(Math.max(...schedules.map(({ startsAt: value }) => value.valueOf())));
   if (endsAt <= lastStart) throw badRequest("Exam end must follow every branch start");
   if (firstStart < startsAt || firstStart <= new Date()) throw badRequest("Branch exam starts must be in the future");
-  const grantPts = body.grant_pts ?? ({ midsem: 100, endsem: 150, other: 100 })[body.exam_type];
   const minStake = body.min_stake ?? 1;
   const awayMinStake = body.away_min_stake ?? 10;
-  if (!(minStake > 0 && minStake <= awayMinStake && awayMinStake <= grantPts)) {
-    throw badRequest("Invalid stake or grant rules");
+  if (!(minStake > 0 && minStake <= awayMinStake)) {
+    throw badRequest("Home minimum stake must be positive and cannot exceed the away minimum");
   }
   return prisma.$transaction(async (tx) => {
     const market = await tx.market.create({
       data: {
-        subject, examType: body.exam_type, startsAt, endsAt, lockoutAt: firstStart, grantPts,
+        subject, examType: body.exam_type, startsAt, endsAt, lockoutAt: firstStart,
         homeBranches, minStake, awayMinStake, status: "draft",
         branchExams: { create: schedules },
       },
     });
     await tx.auditLog.create({ data: { actorId: adminId, action: "create_market", detail: { market_id: market.id } } });
     return market.id;
+  });
+}
+
+export async function deleteDraftMarket(adminId, marketId) {
+  return prisma.$transaction(async (tx) => {
+    const market = await tx.market.findUnique({
+      where: { id: marketId },
+      select: { id: true, status: true, subject: true },
+    });
+    if (!market || market.status !== "draft") {
+      throw badRequest("Only draft subjects can be scrapped");
+    }
+
+    const deleted = await tx.market.deleteMany({
+      where: { id: marketId, status: "draft" },
+    });
+    if (deleted.count !== 1) {
+      throw badRequest("Only draft subjects can be scrapped");
+    }
+
+    await tx.auditLog.create({
+      data: {
+        actorId: adminId,
+        action: "delete_draft_market",
+        detail: { market_id: marketId, subject: market.subject },
+      },
+    });
+    return { ok: true };
   });
 }
 
@@ -69,22 +96,6 @@ export async function lockMarket(adminId, marketId) {
   });
 }
 
-export async function claimGrant(userId, marketId) {
-  return prisma.$transaction(async (tx) => {
-    const [user, market, existing] = await Promise.all([
-      tx.user.findUnique({ where: { id: userId } }),
-      tx.market.findUnique({ where: { id: marketId }, include: { branchExams: true } }),
-      tx.grantClaim.findUnique({ where: { userId_marketId: { userId, marketId } } }),
-    ]);
-    if (!user?.active || !user.branch || !market || market.legacy) throw badRequest("Grant unavailable");
-    if (existing) return market.grantPts;
-    if (marketPhase(market) !== "open" || !market.branchExams.some((exam) => exam.branch === user.branch)) throw badRequest("Grant unavailable");
-    await tx.grantClaim.create({ data: { userId, marketId } });
-    await tx.ledger.create({ data: { userId, marketId, amount: market.grantPts, reason: "grant" } });
-    return market.grantPts;
-  });
-}
-
 export async function claimWelcomeGrant(userId) {
   return prisma.$transaction(async (tx) => {
     const user = await tx.user.findUnique({ where: { id: userId } });
@@ -109,6 +120,7 @@ export async function claimWelcomeGrant(userId) {
 export async function placeBet(userId, topicId, side, stake) {
   if (!Number.isInteger(stake) || stake <= 0 || !["hit", "miss"].includes(side)) throw badRequest("Choose hit/miss and a positive whole-point stake");
   return prisma.$transaction(async (tx) => {
+    await lockWallet(tx, userId);
     const [user, topic] = await Promise.all([
       tx.user.findUnique({ where: { id: userId } }),
       tx.topic.findUnique({ where: { id: topicId }, include: { market: { include: { branchExams: true } } } }),
@@ -128,5 +140,5 @@ export async function placeBet(userId, topicId, side, stake) {
     const bet = await tx.bet.create({ data: { userId, topicId, side, stake } });
     await tx.ledger.create({ data: { userId, marketId: market.id, betId: bet.id, amount: -stake, reason: "bet", createdAt: now } });
     return { id: bet.id, receipt_time: now.toISOString(), balance: await balance(tx, userId) };
-  });
+  }, { isolationLevel: "ReadCommitted" });
 }

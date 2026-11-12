@@ -10,11 +10,11 @@ import {
   configureProduction, createAppSession, currentSession, requireAdmin, requireCsrf,
   verifyAdminCode,
 } from "./auth.js";
-import { addTopic, claimGrant, claimWelcomeGrant, createMarket, lockMarket, placeBet, publishMarket } from "./markets.js";
-import { attachPaper, confirmSettlement, previewSettlement, settleConfirmed } from "./settlement.js";
+import { addTopic, claimWelcomeGrant, createMarket, deleteDraftMarket, lockMarket, placeBet, publishMarket } from "./markets.js";
+import { attachPaper, confirmSettlement, previewSettlement } from "./settlement.js";
 import { createBranch, deleteBranch, renameBranch } from "./branches.js";
 import { leaderboard, marketView, marketViews, profileView } from "./views.js";
-import { AppError, badRequest, balance, loadBranches, notFound, prisma, secureToken, sha256 } from "./lib.js";
+import { AppError, badRequest, balance, loadBranches, lockWallet, notFound, prisma, secureToken, sha256 } from "./lib.js";
 
 const pilotMode = process.env.PILOT_MODE === "1";
 const app = Fastify({ logger: true, bodyLimit: 12 * 1024 * 1024 });
@@ -96,13 +96,13 @@ const supabaseSessionInput = z.object({
 });
 const totpInput = z.object({ code: z.string().min(1) });
 const profileInput = z.object({
-  username: z.string().min(2).max(40), full_name: z.string().min(2).max(120),
+  username: z.string().trim().min(2).max(9, "Username must be 9 characters or fewer"), full_name: z.string().min(2).max(120),
   branch: z.string(), academic_year: z.string().min(1).max(30),
 });
 const marketInput = z.object({
   subject: z.string(), exam_type: z.string(), starts_at: z.string(), ends_at: z.string(),
   home_branches: z.array(z.string()), branch_starts: z.record(z.string(), z.string()),
-  grant_pts: z.number().int().nullable().optional(), min_stake: z.number().int().default(1),
+  min_stake: z.number().int().default(1),
   away_min_stake: z.number().int().default(10),
 });
 const branchInput = z.object({
@@ -113,8 +113,6 @@ app.get("/", async () => ({ name: "ExamsMinigame API", ok: true }));
 
 app.get("/api/time", async () => ({
   now: new Date().toISOString(),
-  pilot_admin_code_enabled: Boolean(pilotMode && process.env.PILOT_ADMIN_CODE),
-  admin_access_code_enabled: Boolean(process.env.APP_ENV === "production" && process.env.ADMIN_ACCESS_CODE),
 }));
 
 app.get("/api/branches", async () => {
@@ -155,7 +153,7 @@ app.get("/api/me", async (request) => {
   return {
     id: session.user.id, email: session.user.email,
     username: session.user.username || session.user.email.split("@", 1)[0], role: session.user.role,
-    branch: session.user.branch, balance: await balance(prisma, session.userId),
+    branch: session.user.branch, xp: session.user.xp, balance: await balance(prisma, session.userId),
     welcome_grant_available: session.user.role === "player" && !session.user.welcomeGrantClaimedAt,
     admin_verified: session.adminVerified,
   };
@@ -205,20 +203,13 @@ app.get("/api/markets", async (request) => {
     orderBy: { id: "desc" },
   });
   const visibleMarkets = markets.filter((market) => !branch || (Array.isArray(market.homeBranches) && market.homeBranches.map(String).map((item) => item.toUpperCase()).includes(branch)));
-  if (includeTopics) return marketViews(session.userId, visibleMarkets.map((market) => market.id));
+  if (includeTopics) return marketViews(session.userId, visibleMarkets);
   return visibleMarkets.map((market) => ({
     id: market.id, subject: market.subject, exam_type: market.examType, lockout_at: market.lockoutAt.toISOString(), status: market.status,
   }));
 });
 
-app.get("/api/markets/:marketId", async (request) => marketView((await currentSession(request)).userId, integerParam(request, "marketId")));
-
-app.post("/api/markets/:marketId/claim-grant", async (request) => {
-  requireCsrf(request);
-  const session = await currentSession(request);
-  const marketId = integerParam(request, "marketId");
-  return { grant: await claimGrant(session.userId, marketId), balance: await balance(prisma, session.userId) };
-});
+app.get("/api/markets/:marketId", async (request) => marketView((await currentSession(request)).user, integerParam(request, "marketId")));
 
 app.post("/api/welcome-grant/claim", async (request) => {
   requireCsrf(request);
@@ -249,6 +240,12 @@ app.post("/api/admin/markets", async (request) => {
   requireCsrf(request);
   const admin = await requireAdmin(request);
   return { id: await createMarket(admin.userId, parse(marketInput, request.body)) };
+});
+
+app.delete("/api/admin/markets/:marketId", async (request) => {
+  requireCsrf(request);
+  const admin = await requireAdmin(request);
+  return deleteDraftMarket(admin.userId, integerParam(request, "marketId"));
 });
 
 app.post("/api/admin/branches", async (request) => {
@@ -305,9 +302,8 @@ app.post("/api/admin/markets/:marketId/settlement-preview", async (request) => {
 
 app.post("/api/admin/markets/:marketId/settle", async (request) => {
   requireCsrf(request); const admin = await requireAdmin(request);
-  const body = parse(z.object({ outcomes: z.record(z.string(), z.enum(["hit", "miss", "void"])).default({}), confirmed: z.boolean().default(false), digest: z.string().nullable().optional() }), request.body);
-  const marketId = integerParam(request, "marketId");
-  return body.digest ? confirmSettlement(admin.userId, marketId, body.digest) : settleConfirmed(admin.userId, marketId, body.outcomes, body.confirmed);
+  const { digest } = parse(z.object({ digest: z.string().min(1) }), request.body);
+  return confirmSettlement(admin.userId, integerParam(request, "marketId"), digest);
 });
 
 app.get("/api/admin/users", async (request) => {
@@ -330,6 +326,7 @@ app.post("/api/admin/users/:userId/balance-adjustments", async (request) => {
   const player = await prisma.user.findFirst({ where: { id: userId, role: "player", active: true } });
   if (!player) throw badRequest("Active player not found");
   return prisma.$transaction(async (tx) => {
+    await lockWallet(tx, userId);
     await tx.ledger.create({ data: { userId, amount: body.amount, reason: "admin_adjustment" } });
     await tx.auditLog.create({ data: { actorId: admin.userId, action: "adjust_balance", detail: { user_id: userId, amount: body.amount, reason: body.reason.trim() } } });
     return { balance: await balance(tx, userId) };

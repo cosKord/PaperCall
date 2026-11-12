@@ -88,28 +88,119 @@ export async function deleteBranch(adminId, rawName) {
     const branch = await tx.branch.findUnique({ where: { name } });
     if (!branch) throw notFound("Room not found");
 
-    const [players, scheduledExams, markets] = await Promise.all([
-      tx.user.count({ where: { branch: name } }),
-      tx.branchExam.count({ where: { branch: name } }),
-      tx.market.findMany({ select: { homeBranches: true } }),
-    ]);
-    const appearsOnMarket = markets.some(
+    const markets = await tx.market.findMany({
+      select: { id: true, status: true, homeBranches: true },
+    });
+    const relatedMarkets = markets
+      .map((market) => {
+        const homeBranches = Array.isArray(market.homeBranches)
+          ? market.homeBranches.map(String)
+          : [];
+        return {
+          ...market,
+          homeBranches,
+          remainingBranches: homeBranches.filter(
+            (item) => normalizeBranch(item) !== name,
+          ),
+        };
+      })
+      .filter((market) => market.remainingBranches.length !== market.homeBranches.length);
+
+    const disposableDrafts = relatedMarkets.filter(
+      (market) => market.status === "draft" && market.remainingBranches.length === 0,
+    );
+    const refundableMarkets = relatedMarkets.filter(
       (market) =>
-        Array.isArray(market.homeBranches) &&
-        market.homeBranches.map(String).includes(name),
+        market.status !== "draft" &&
+        market.status !== "settled" &&
+        market.remainingBranches.length === 0,
+    );
+    const preservedMarkets = relatedMarkets.filter(
+      (market) => !disposableDrafts.some((draft) => draft.id === market.id),
     );
 
-    if (players || scheduledExams || appearsOnMarket) {
-      throw badRequest(
-        "This room still has players or exam history. Rename it or clear those references before deleting it.",
-      );
+    const now = new Date();
+    let callsRefunded = 0;
+    let pointsRefunded = 0;
+    for (const market of refundableMarkets) {
+      const bets = await tx.bet.findMany({
+        where: { topic: { marketId: market.id } },
+        select: { id: true, userId: true, stake: true },
+      });
+
+      if (bets.length) {
+        for (const bet of bets) {
+          await tx.bet.update({
+            where: { id: bet.id },
+            data: { payout: bet.stake },
+          });
+        }
+        await tx.ledger.createMany({
+          data: bets.map((bet) => ({
+            userId: bet.userId,
+            marketId: market.id,
+            betId: bet.id,
+            amount: bet.stake,
+            reason: "refund",
+            createdAt: now,
+          })),
+        });
+        callsRefunded += bets.length;
+        pointsRefunded += bets.reduce((sum, bet) => sum + bet.stake, 0);
+      }
+
+      await tx.topic.updateMany({
+        where: { marketId: market.id },
+        data: { outcome: "void" },
+      });
+      await tx.market.update({
+        where: { id: market.id },
+        data: { status: "settled", settledAt: now },
+      });
     }
 
+    if (disposableDrafts.length) {
+      const deleted = await tx.market.deleteMany({
+        where: {
+          id: { in: disposableDrafts.map((market) => market.id) },
+          status: "draft",
+        },
+      });
+      if (deleted.count !== disposableDrafts.length) {
+        throw badRequest("A draft changed while the room was being deleted. Try again.");
+      }
+    }
+
+    for (const market of preservedMarkets) {
+      await tx.market.update({
+        where: { id: market.id },
+        data: { homeBranches: market.remainingBranches },
+      });
+    }
+
+    const players = await tx.user.updateMany({
+      where: { branch: name },
+      data: { branch: null },
+    });
+    const schedules = await tx.branchExam.deleteMany({ where: { branch: name } });
     await tx.branch.delete({ where: { name } });
     await tx.auditLog.create({
-      data: { actorId: adminId, action: "delete_branch", detail: { branch: name } },
+      data: {
+        actorId: adminId,
+        action: "purge_branch",
+        detail: {
+          branch: name,
+          players_detached: players.count,
+          schedules_deleted: schedules.count,
+          draft_subjects_deleted: disposableDrafts.length,
+          markets_detached: preservedMarkets.length,
+          subjects_voided: refundableMarkets.length,
+          calls_refunded: callsRefunded,
+          points_refunded: pointsRefunded,
+        },
+      },
     });
-  });
+  }, { isolationLevel: "Serializable" });
 
   return { ok: true };
 }

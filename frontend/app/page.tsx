@@ -1,60 +1,74 @@
 import Link from "next/link";
 import Image from "next/image";
+import { PiixButton, PiixPal, PiixReveal, PiixSprite } from "@/components/piixpal";
 
 import { BrandName } from "@/components/brand-name";
 import { ArrowRight, Check, Coins } from "@/components/icons";
-import { PageTransition } from "@/components/page-transition";
 import { PoolDistribution } from "@/components/pool-distribution";
 import { PayoutEstimate } from "@/components/payout-estimate";
-import { PixelStarField } from "@/components/pixel-star-field";
-import { RankIcon } from "@/components/rank-icons";
+import { MeshBg } from "@/components/mesh-bg";
+import { RankIcon, rankName } from "@/components/rank-icons";
 import { TicketSlipHero } from "@/components/hero-text-containers";
 import { InteractiveSurface } from "@/components/interactive-surface";
+import { LandingNavbar } from "@/components/landing-navbar";
 import { SiteFooter } from "@/components/site-footer";
+import { minecraftBold } from "@/lib/fonts";
 
 const examplePool = { hit: 120, miss: 80 };
 const exampleStake = 40;
 
 export default function LandingPage() {
   return (
-    <PageTransition>
-      <main id="top" className="min-h-screen overflow-hidden bg-paper">
-        <header className="flex h-[72px] items-center justify-between border-b-2 border-ink px-[clamp(22px,5vw,74px)] max-sm:h-[64px]">
+    <PiixReveal className="block min-h-screen w-full" pattern="dither" palette="candy" pixel="10">
+      <div className="shot min-h-screen w-full">
+        <main id="top" className="min-h-screen overflow-x-clip bg-paper">
+        <LandingNavbar>
           <Link
-            className="inline-flex items-center gap-2.5 text-[1.08rem] font-black tracking-tight no-underline"
+            className="group inline-flex items-center gap-2.5 text-[1.08rem] font-black tracking-tight no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet"
             href="/"
           >
-            <Image className="size-9 border-2 border-ink shadow-[2px_2px_0_#111]" src="/images/papercall-logo.png" alt="" width={36} height={36} priority />
-            <BrandName />
+            <Image className="size-9 border-2 border-ink bg-white shadow-[2px_2px_0_#111] transition-transform group-hover:-rotate-3" src="/images/papercall-logo.png" alt="" width={36} height={36} priority />
+            <span className="flex items-center gap-3">
+              <BrandName />
+              <span className="border-l-2 border-dashed border-ink/45 pl-3 font-mono text-[9px] font-black uppercase leading-tight tracking-[.14em] text-ink-soft max-[760px]:hidden">
+                Exam prediction<br />floor
+              </span>
+            </span>
           </Link>
-          <Link
-            className="inline-flex items-center gap-2 border-2 border-ink bg-white px-3.5 py-2.5 font-extrabold no-underline shadow-[3px_3px_0_#111] transition-transform hover:-translate-y-0.5"
-            href="/login"
-            transitionTypes={["nav-forward"]}
-          >
-            Log in <ArrowRight />
-          </Link>
-        </header>
-        <section className="relative isolate grid min-h-[calc(100vh-72px)] grid-cols-[1fr_minmax(430px,.9fr)] items-center gap-[clamp(16px,2vw,32px)] px-[clamp(22px,5vw,74px)] py-[clamp(48px,8vw,108px)] max-[900px]:grid-cols-1 max-sm:pt-[58px]">
-          <PixelStarField />
-          <div className="relative z-10 w-fit max-w-full justify-self-end max-[900px]:justify-self-center">
+          <form action="/login">
+            <PiixButton
+              className="inline-flex items-center gap-2 font-extrabold" type="submit"
+              tone="violet"
+              size="lg"
+            >
+              Log in
+            </PiixButton>
+          </form>
+        </LandingNavbar>
+        <section className="relative isolate grid min-h-screen grid-cols-[1fr_minmax(430px,.9fr)] items-center gap-[clamp(16px,2vw,32px)] px-[clamp(22px,5vw,74px)] py-[clamp(96px,8vw,108px)] max-[900px]:grid-cols-1 max-sm:pt-[88px]">
+          <MeshBg />
+          <div className="relative z-10 w-full max-w-[750px] justify-self-end max-[900px]:justify-self-center">
             <TicketSlipHero>
               <p className="mb-2 text-[clamp(1.1rem,1.6vw,1.4rem)] font-bold">
                 Feeling adventurous?
               </p>
-              <h1 className="m-0 max-w-[10ch] text-[clamp(3.5rem,8vw,7.4rem)] font-black leading-[.86] tracking-[-.06em] max-sm:text-[clamp(3.5rem,18vw,5.5rem)]">
+              <h1 className={`${minecraftBold.className} m-0 max-w-[10ch] text-[clamp(2.8rem,6vw,5.7rem)] font-black leading-[.9] tracking-[-.06em] max-sm:text-[clamp(2.8rem,14vw,4.5rem)]`}>
                 Luck is in the air.
               </h1>
+              <PiixPal pal="lurk" at={0.91} scale={4} />
               <div className="my-8 max-w-[620px] border-t-2 border-ink pt-3 font-mono text-sm font-bold uppercase tracking-wide text-ink-soft">
                 Virtual points. Real bragging rights.
               </div>
-              <Link
-                className="inline-flex items-center justify-center gap-2.5 border-2 border-ink bg-coral px-[18px] py-[13px] font-extrabold text-ink no-underline shadow-[4px_4px_0_#111] transition-transform hover:-translate-y-0.5"
-                href="/login"
-                transitionTypes={["nav-forward"]}
-              >
-                Make your first call <ArrowRight />
-              </Link>
+              <form action="/login">
+                <PiixButton
+                  size="lg"
+                  className="inline-flex items-center justify-center gap-2.5 font-extrabold"
+                  tone="coral"
+                  type="submit"
+                >
+                  Make your first call
+                </PiixButton>
+              </form>
             </TicketSlipHero>
           </div>
           <InteractiveSurface label="Example exam prediction card" className="w-full max-w-[780px] justify-self-start max-[900px]:justify-self-center">
@@ -97,7 +111,8 @@ export default function LandingPage() {
           </InteractiveSurface>
         </section>
         <div
-          className="flex min-w-max gap-14 border-y border-[#a9c94b] bg-acid px-8 py-4 font-black tracking-wider -rotate-1"
+          id="landing-marquee"
+          className="flex min-w-max gap-14 border-y border-[#a9c94b] bg-acid px-8 py-4 font-black tracking-wider -rotate-0"
           aria-hidden="true"
         >
           <span>CALL IT BEFORE THE PAPER DROPS</span>
@@ -128,9 +143,17 @@ export default function LandingPage() {
           </div>
           </InteractiveSurface>
           <div>
-            <h2 className="mb-6 text-[clamp(2.3rem,5vw,4.4rem)] font-black leading-[.95] tracking-tight">
-              Walk into your branch room.
-            </h2>
+            <div className="relative mb-6 w-fit max-w-full">
+              <h2 className="m-0 text-[clamp(2.3rem,5vw,4.4rem)] font-black leading-[.95] tracking-tight">
+                Walk into your branch room.
+              </h2>
+              <PiixSprite
+                name="inbox"
+                size={132}
+                className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 max-[900px]:left-auto max-[900px]:right-0 max-[900px]:top-full max-[900px]:translate-y-0 max-[900px]:scale-75"
+                aria-hidden="true"
+              />
+            </div>
             <p className="max-w-[48ch] text-[1.08rem] leading-7 text-ink-soft">
               Step onto your branch floor. Track live markets for your syllabus,
               call which topics will appear before the paper drops, and see
@@ -138,15 +161,23 @@ export default function LandingPage() {
             </p>
           </div>
         </section>
-        <section id="how-calls-work" className="border-y-2 border-ink bg-white px-[clamp(22px,5vw,74px)] py-[clamp(64px,9vw,120px)]">
+        <section id="how-calls-work" className="scroll-mt-24 border-y-2 border-ink bg-white px-[clamp(22px,5vw,74px)] py-[clamp(64px,9vw,120px)]">
           <div className="mx-auto grid max-w-[1220px] grid-cols-[.9fr_1.1fr] items-center gap-[clamp(36px,7vw,96px)] max-[900px]:grid-cols-1">
             <div>
               <p className="mb-3 font-mono text-xs font-extrabold uppercase tracking-[.18em] text-ink-soft">
                 How calls work
               </p>
-              <h2 className="mb-5 max-w-[12ch] text-[clamp(2.2rem,5vw,4.2rem)] font-black leading-[.95] tracking-tight">
-                Follow the pool. Size your call.
-              </h2>
+              <div className="mb-5 flex items-center gap-3">
+                <h2 className="m-0 max-w-[12ch] text-[clamp(2.2rem,5vw,4.2rem)] font-black leading-[.95] tracking-tight">
+                  Follow the pool. Size your call.
+                </h2>
+                <PiixSprite
+                  name="token"
+                  size={100}
+                  className="shrink-0"
+                  aria-hidden="true"
+                />
+              </div>
               <p className="mb-0 max-w-[55ch] text-[1.05rem] leading-7 text-ink-soft">
                 Points from Hit and Miss calls form a shared pool. If your side
                 wins, its callers split the pool in proportion to their calls.
@@ -171,22 +202,29 @@ export default function LandingPage() {
             </div>
             </InteractiveSurface>
           </div>
-          <article className="mx-auto mt-8 grid max-w-[1220px] gap-4 border-2 border-ink bg-[#e9e3ff] p-[clamp(18px,3vw,28px)] shadow-[5px_5px_0_#111] sm:grid-cols-[1fr_auto] sm:items-center">
+          <article id="ranks" className="mx-auto mt-8 grid max-w-[1220px] scroll-mt-28 gap-4 border-2 border-ink bg-[#e9e3ff] p-[clamp(18px,3vw,28px)] shadow-[5px_5px_0_#111]">
             <div>
               <h3 className="mb-3 mt-0 text-3xl font-black">Build XP. Rank up. Insane aura points.</h3>
+              <div className="mb-4 flex flex-wrap items-start gap-3" aria-label="Five XP ranks">
+                {[0, 1, 2, 3, 4].map((level) => (
+                  <div className="flex items-start gap-3" key={level}>
+                    <div className="flex w-28 flex-col items-center gap-2">
+                      <RankIcon level={level} boxed className="size-28 p-4 shadow-[2px_2px_0_#111]" />
+                      <span className="text-center font-mono text-xs font-bold">{rankName(level)}</span>
+                    </div>
+                    {level < 4 && <ArrowRight className="mt-11 size-6 text-ink-soft" />}
+                  </div>
+                ))}
+              </div>
               <p className="mb-0 max-w-[62ch] leading-relaxed text-ink-soft">
                 Every call adds to your progress. Level up through Newbie, Risk enjoyer, Gamblers spirit, Prophet, and Oracle as your prediction record grows.
               </p>
             </div>
-            <div className="flex items-center gap-2" aria-label="Five XP ranks">
-              {[0, 1, 2, 3, 4].map((level) => (
-                <RankIcon key={level} level={level} className="size-10 p-2 shadow-[2px_2px_0_#111]" />
-              ))}
-            </div>
           </article>
         </section>
         <SiteFooter />
-      </main>
-    </PageTransition>
+        </main>
+      </div>
+    </PiixReveal>
   );
 }

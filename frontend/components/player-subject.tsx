@@ -7,16 +7,17 @@ import { Check } from "@/components/icons";
 import { MarketSchedule } from "@/components/market-schedule";
 import { PayoutEstimate } from "@/components/payout-estimate";
 import { PoolDistribution } from "@/components/pool-distribution";
+import type { OnBetPlaced } from "@/lib/use-placed-bets";
 import type { MarketDetail } from "@/types/api";
 
 export function PlayerSubject({
   market,
   balance,
-  onRefresh,
+  onPlaced,
 }: {
   market: MarketDetail;
   balance: number;
-  onRefresh: () => Promise<void>;
+  onPlaced: OnBetPlaced;
 }) {
   return (
     <article className="overflow-hidden border-2 border-ink bg-surface shadow-[6px_6px_0_#111]">
@@ -26,7 +27,6 @@ export function PlayerSubject({
             <Link
               className="no-underline hover:underline"
               href={`/rooms/${market.id}`}
-              transitionTypes={["nav-forward"]}
             >
               {market.subject}
             </Link>
@@ -89,7 +89,7 @@ export function PlayerSubject({
                     )}
                   </div>
                 ) : market.status === "open" ? (
-                  <BetForm topic={topic} balance={balance} onPlaced={onRefresh} />
+                  <BetForm topic={topic} balance={balance} onPlaced={onPlaced} />
                 ) : (
                   <span className="justify-self-start border-2 border-ink bg-[#e7e0ff] px-3 py-2 font-mono text-xs font-bold uppercase text-ink">
                     Calls closed

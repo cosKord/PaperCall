@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 
 import { Plus } from "@/components/icons";
+import { PiixButton } from "@/components/piixpal";
 import { apiFetch } from "@/lib/api-client";
 import { useBranches } from "@/lib/use-branches";
 
@@ -60,13 +61,14 @@ export function SubjectForm({
 
   if (!open) {
     return (
-      <button
-        className="mt-8 inline-flex min-h-12 items-center gap-2 border-2 border-ink bg-acid px-4 py-3 font-extrabold text-ink shadow-[4px_4px_0_#111] transition-transform hover:-translate-y-0.5"
+      <PiixButton
+        className="mt-8 inline-flex items-center gap-2 font-extrabold"
         disabled={!loaded || branches.length === 0}
         onClick={() => setOpen(true)}
+        type="button"
       >
         <Plus /> {loaded ? "Add a subject" : "Loading branches…"}
-      </button>
+      </PiixButton>
     );
   }
 
@@ -159,12 +161,15 @@ export function SubjectForm({
             {error}
           </p>
         )}
-        <button
-          className="min-h-12 justify-self-start border-2 border-ink bg-acid px-4 py-3 font-extrabold text-ink shadow-[4px_4px_0_#111] disabled:opacity-50"
+        <PiixButton
+          className="justify-self-start text-lg font-black"
+          size="lg"
+          tone="lime"
           disabled={busy}
+          type="submit"
         >
-          {busy ? "Creating." : "Confirm subject"}
-        </button>
+          {busy ? "Creating…" : "Confirm subject"}
+        </PiixButton>
       </form>
     </section>
   );

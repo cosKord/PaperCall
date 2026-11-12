@@ -22,7 +22,7 @@ Administrators manage Users, branches, examinations, schedules, topics, market l
 | Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS 4 |
 | Backend | Fastify 5, Node.js, JavaScript, Zod |
 | Database | Supabase-hosted PostgreSQL, Prisma ORM |
-| Authentication | Supabase Auth: email/password and Google OAuth |
+| Authentication | Google OAuth through Supabase Auth |
 
 The browser signs users in through Supabase Auth. The frontend exchanges that identity with the Fastify API, which verifies the Supabase session, creates its own secure session cookie, and uses Prisma to access PostgreSQL. Database credentials and OAuth secrets stay on the server; the browser only needs the Supabase project URL and publishable key.
 
@@ -42,24 +42,20 @@ Players visit the Vercel domain. Next.js forwards `/api/*` requests to the hoste
 
 Created a SUPABASE Database, migrated the schema, made tables, RLS for every table, etc.
 
-### 2. Deploy the Fastify API
+### 2. Deploy the Fastify API and Frontend
 
-Fastify API was deployed as a separate service from the frontend, using the same repository with the backend directory as its root. Configured it to use Supabase for PostgreSQL and authentication, then applied the prisma migrations before the API started serving requests.
+Fastify API was deployed with \backend as its root. Frontend was deployed normally (duh). Configured it to use Supabase for PostgreSQL and authentication, then applied the prisma migrations before the API started serving requests.
 
-### 3. Deploy the frontend to Vercel
+### 3. Apply database migrations
 
-Had to deploy Front-End and Back-End separately, though having the same repo but different root.
-
-### 4. Apply database migrations
-
-Before the API starts serving traffic, ran the release command from the `backend` with the API host's production environment. It applies the checked-in Prisma migrations to Supabase. The build command generates prisma Client; `db:deploy` applies existing migrations without creating new ones.
+Before the API starts serving traffic, ran the release command from the `backend` with the API host's production environment. It applies the Prisma migrations to Supabase. The build command generates prisma Client; `db:deploy` applies existing migrations without creating new ones.
 
 ### Deployment checklist, what I had to do. (and learn for the first time)
 
 - The frontend loads from the Vercel domain.
 - The API health endpoint responds at `/` on the API origin.
 - `FASTIFY_URL` points to the deployed API origin.
-- Email/password and Google sign-in return to the deployed `/login` URL.
+- Google sign-in returns to the deployed `/login` URL.
 - Supabase redirect allowlist and Google OAuth origin use the deployed domain.
 - Database migrations have been applied.
 - `APP_ENV=production`, Supabase Auth variables, and `ADMIN_ACCESS_CODE` are configured on the backend. `ADMIN_ACCESS_CODE` is a private fixed admin second-factor secret; pilot settings remain disabled.

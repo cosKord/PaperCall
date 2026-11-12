@@ -9,10 +9,10 @@ import { AuthGuard } from "@/components/auth-guard";
 import { DashboardHeader } from "@/components/dashboard-header";
 import { PageNavbar } from "@/components/page-navbar";
 import { PlayerSubject } from "@/components/player-subject";
-import { PageTransition } from "@/components/page-transition";
 import { SubjectForm } from "@/components/subject-form";
 import { apiFetch } from "@/lib/api-client";
 import { branchHighlight } from "@/lib/branch-colors";
+import { usePlacedBets, type OnBetPlaced } from "@/lib/use-placed-bets";
 import { useBranches } from "@/lib/use-branches";
 import type { MarketDetail, Me } from "@/types/api";
 
@@ -20,10 +20,12 @@ function SubjectList({
   list,
   user,
   onRefresh,
+  onPlaced,
 }: {
   list: MarketDetail[];
   user: Me;
   onRefresh: () => Promise<void>;
+  onPlaced: OnBetPlaced;
 }) {
   return (
     <div className="grid gap-4">
@@ -34,7 +36,7 @@ function SubjectList({
           <PlayerSubject
             market={market}
             balance={user.balance}
-            onRefresh={onRefresh}
+            onPlaced={onPlaced}
             key={market.id}
           />
         ),
@@ -50,23 +52,19 @@ function BranchRoom({
   initialUser: Me;
   branch: string;
 }) {
-  const [user, setUser] = useState(initialUser);
+  const { balance, recordBet, currentTopic } = usePlacedBets(initialUser.balance);
+  const user = { ...initialUser, balance };
   const [markets, setMarkets] = useState<MarketDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async (refreshUser = false) => {
+  const load = useCallback(async () => {
     setError(null);
     try {
       const details = await apiFetch<MarketDetail[]>(
         `/api/markets?branch=${encodeURIComponent(branch)}&include_topics=1`,
       );
-      const visibleMarkets =
-        initialUser.role === "admin"
-          ? details
-          : details.filter((market) => market.status !== "draft");
-      setMarkets(visibleMarkets);
-      if (refreshUser) setUser(await apiFetch<Me>("/api/me"));
+      setMarkets(details);
     } catch (requestError) {
       setError(
         requestError instanceof Error
@@ -76,35 +74,37 @@ function BranchRoom({
     } finally {
       setLoading(false);
     }
-  }, [branch, initialUser.role]);
+  }, [branch]);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => void load(true), 0);
+    const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
   }, [load]);
 
   useEffect(() => {
     if (!markets.some((market) => market.status === "open")) return;
-    const timer = window.setInterval(() => void load(), 5000);
+    const timer = window.setInterval(() => void load(), 30_000);
     return () => window.clearInterval(timer);
   }, [load, markets]);
 
   const isAdmin = user.role === "admin";
   const bannerColor = branchHighlight(branch);
-  const active = markets.filter((market) =>
+  const currentMarkets = markets.map((market) => ({ ...market, topics: market.topics.map(currentTopic) }));
+  const active = currentMarkets.filter((market) =>
     isAdmin
       ? market.status === "open" || market.status === "draft"
       : market.status === "open",
   );
-  const inactive = markets.filter(
+  const inactive = currentMarkets.filter(
     (market) => market.status === "closed" || market.status === "settled",
   );
-  const visibleMarkets = isAdmin
-    ? markets
-    : markets.filter((market) => market.status !== "draft");
+  const onPlaced: OnBetPlaced = (topicId, bet, receipt) => {
+    recordBet(topicId, bet, receipt);
+    void load();
+  };
 
   return (
-    <div className="min-h-screen bg-paper">
+    <div className="crt-page-background min-h-screen">
       <DashboardHeader user={user} />
       <section className="pb-10">
         <div className="pt-[clamp(24px,4vw,40px)]"><PageNavbar /></div>
@@ -160,7 +160,7 @@ function BranchRoom({
                 {active.length} subject{active.length === 1 ? "" : "s"}
               </span>
             </div>
-            <SubjectList list={active} user={user} onRefresh={() => load(true)} />
+            <SubjectList list={active} user={user} onRefresh={load} onPlaced={onPlaced} />
           </section>
         )}
         {!loading && inactive.length > 0 && (
@@ -173,10 +173,10 @@ function BranchRoom({
                 {inactive.length}
               </span>
             </div>
-            <SubjectList list={inactive} user={user} onRefresh={() => load(true)} />
+            <SubjectList list={inactive} user={user} onRefresh={load} onPlaced={onPlaced} />
           </section>
         )}
-        {!loading && visibleMarkets.length === 0 && (
+        {!loading && markets.length === 0 && (
           <div className="mt-10 border-2 border-dashed border-ink bg-white p-10 text-center shadow-[4px_4px_0_#111]">
             <strong>Nothing on the board yet.</strong>
             <p className="mb-0 text-ink-soft">
@@ -196,19 +196,26 @@ function BranchRoom({
 export default function BranchPage() {
   const params = useParams<{ branch: string }>();
   const branch = params.branch.toUpperCase();
-  const { branches, loaded } = useBranches();
+  const { branches, loaded, error, refresh } = useBranches();
 
   if (!loaded)
     return (
-      <main className="grid min-h-screen place-items-center bg-paper p-6 text-center" role="status">
+      <main className="crt-page-background grid min-h-screen place-items-center p-6 text-center" role="status">
         <p className="font-bold text-ink-soft">Loading rooms…</p>
+      </main>
+    );
+
+  if (error)
+    return (
+      <main className="crt-page-background grid min-h-screen place-content-center justify-items-center gap-3 p-6">
+        <p className="font-bold text-danger" role="alert">{error}</p>
+        <button className="border-2 border-ink bg-acid px-4 py-2 font-bold" onClick={() => void refresh()}>Retry</button>
       </main>
     );
 
   if (!branches.includes(branch))
     return (
-      <PageTransition>
-        <main className="grid min-h-screen place-items-center bg-paper p-6 text-center">
+      <main className="crt-page-background grid min-h-screen place-items-center p-6 text-center">
           <div>
             <h1 className="text-4xl font-black tracking-tight">
               That room doesn&apos;t exist.
@@ -216,19 +223,15 @@ export default function BranchPage() {
             <Link
               className="inline-block border-2 border-ink bg-acid px-4 py-3 font-extrabold text-ink no-underline shadow-[4px_4px_0_#111]"
               href="/rooms"
-              transitionTypes={["nav-back"]}
             >
               Back to dashboard
             </Link>
           </div>
-        </main>
-      </PageTransition>
+      </main>
     );
   return (
-    <PageTransition>
-      <AuthGuard>
-        {(user) => <BranchRoom initialUser={user} branch={branch} />}
-      </AuthGuard>
-    </PageTransition>
+    <AuthGuard>
+      {(user) => <BranchRoom initialUser={user} branch={branch} />}
+    </AuthGuard>
   );
 }

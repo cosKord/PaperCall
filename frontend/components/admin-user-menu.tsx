@@ -3,6 +3,7 @@
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 
 import { Close, Eye, More, Trash, Wallet } from "@/components/icons";
+import { PiixButton } from "@/components/piixpal";
 import { apiFetch } from "@/lib/api-client";
 import type { AdminUser, ProfileResponse } from "@/types/api";
 
@@ -120,15 +121,11 @@ export function AdminUserMenu({
     setMessage(null);
 
     try {
-      await apiFetch(`/api/admin/users/${player.id}/balance-adjustments`, {
+      const { balance } = await apiFetch<{ balance: number }>(`/api/admin/users/${player.id}/balance-adjustments`, {
         method: "POST",
         body: JSON.stringify({ amount, reason }),
       });
-      setProfile(
-        await apiFetch<ProfileResponse>(
-          `/api/admin/users/${player.id}/profile`,
-        ),
-      );
+      setProfile((current) => current && ({ ...current, user: { ...current.user, balance } }));
       setMessage(`${amount > 0 ? "+" : ""}${amount} points applied.`);
       formElement.reset();
     } catch (adjustError) {
@@ -149,11 +146,11 @@ export function AdminUserMenu({
     setError(null);
     setMessage(null);
     try {
-      await apiFetch(`/api/admin/users/${player.id}/xp-adjustments`, {
+      const result = await apiFetch<{ xp: number }>(`/api/admin/users/${player.id}/xp-adjustments`, {
         method: "POST",
         body: JSON.stringify({ xp, reason }),
       });
-      setProfile(await apiFetch<ProfileResponse>(`/api/admin/users/${player.id}/profile`));
+      setProfile((current) => current && ({ ...current, user: { ...current.user, xp: result.xp } }));
       setMessage(`XP set to ${xp}.`);
       formElement.reset();
     } catch (setErrorValue) {
@@ -369,13 +366,26 @@ export function AdminUserMenu({
                       </div>
                     </dl>
 
-                    <button
-                      className="mt-6 inline-flex min-h-11 items-center gap-2 border-2 border-ink bg-acid px-4 py-2.5 font-bold text-ink shadow-[3px_3px_0_#111]"
-                      onClick={() => setPanelMode("balance")}
-                    >
-                      <Wallet /> Adjust balance
-                    </button>
-                    <button className="ml-3 mt-6 inline-flex min-h-11 items-center border-2 border-ink bg-[#e7e0ff] px-4 py-2.5 font-bold text-ink" onClick={() => setPanelMode("xp")}>Set XP</button>
+                    <div className="mt-6 flex flex-wrap items-center gap-3">
+                      <PiixButton
+                        className="font-bold"
+                        onClick={() => setPanelMode("balance")}
+                        tone="lime"
+                        type="button"
+                      >
+                        <span className="inline-flex items-center gap-2">
+                          <Wallet /> Adjust balance
+                        </span>
+                      </PiixButton>
+                      <PiixButton
+                        className="font-bold"
+                        onClick={() => setPanelMode("xp")}
+                        tone="violet"
+                        type="button"
+                      >
+                        Set XP
+                      </PiixButton>
+                    </div>
                   </>
                 ) : panelMode === "balance" ? (
                   <>

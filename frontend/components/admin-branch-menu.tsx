@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 
 import { apiFetch } from "@/lib/api-client";
 
@@ -19,6 +19,7 @@ export function AdminBranchMenu({
   const [name, setName] = useState(branch);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const keepMenuOpenRef = useRef(false);
 
   async function rename(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -40,7 +41,11 @@ export function AdminBranchMenu({
   }
 
   async function remove() {
-    if (!window.confirm(`Delete the ${branch} room? This cannot be undone.`)) return;
+    keepMenuOpenRef.current = true;
+    if (!window.confirm(`Delete the ${branch} room? Draft-only subjects will be removed, players will be unassigned, and published history will be preserved without this room.`)) {
+      keepMenuOpenRef.current = false;
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -50,13 +55,14 @@ export function AdminBranchMenu({
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Could not delete room");
     } finally {
+      keepMenuOpenRef.current = false;
       setBusy(false);
     }
   }
 
   return (
-    <div className="absolute right-2 top-2 z-10" onBlur={(event) => {
-      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
+    <div className="absolute right-2 top-2 z-30" onBlur={(event) => {
+      if (!keepMenuOpenRef.current && !event.currentTarget.contains(event.relatedTarget as Node | null)) setOpen(false);
     }}>
       <button
         aria-expanded={open}
@@ -83,7 +89,7 @@ export function AdminBranchMenu({
               </div>
             </form>
           )}
-          {error && <p className="m-2 rounded-md border border-ink px-2 py-2 text-xs font-bold text-danger" role="status">{error}</p>}
+          {error && <p className="m-2 rounded-md border border-ink px-2 py-2 text-xs font-bold text-danger" role="alert">{error}</p>}
         </div>
       )}
     </div>

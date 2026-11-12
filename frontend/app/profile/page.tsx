@@ -2,10 +2,10 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { PiixButton, PiixPal, PiixSprite } from "@/components/piixpal";
 
 import { AuthGuard } from "@/components/auth-guard";
 import { DashboardHeader } from "@/components/dashboard-header";
-import { PageTransition } from "@/components/page-transition";
 import { Flag } from "@/components/icons";
 import { RankIcon, rankName } from "@/components/rank-icons";
 import { minecraftBold } from "@/lib/fonts";
@@ -17,6 +17,10 @@ const inputClass =
 const primaryButtonClass =
   "inline-flex min-h-11 items-center justify-center gap-2 border-2 border-ink bg-acid px-4 py-2.5 font-extrabold text-ink shadow-[3px_3px_0_#111] disabled:cursor-not-allowed disabled:opacity-50";
 const cardClass = "border-2 border-ink bg-surface shadow-[5px_5px_0_#111]";
+
+type InteractivePiixPal = HTMLElement & {
+  _actor?: { cv?: HTMLCanvasElement };
+};
 
 function signed(value: number) {
   return `${value > 0 ? "+" : ""}${value} pts`;
@@ -78,11 +82,31 @@ function ProfileContent({ user }: { user: Me }) {
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  useEffect(() => {
+    if (!editing) return;
+    const pal = document.getElementById("profile-cancel-pal") as InteractivePiixPal | null;
+    if (!pal) return;
+
+    const cancelEditing = () => setEditing(false);
+    const labelCanvas = () => {
+      if (pal._actor?.cv) pal._actor.cv.title = "Cancel";
+    };
+
+    pal.addEventListener("piix:poke", cancelEditing);
+    pal.addEventListener("piix:ready", labelCanvas);
+    labelCanvas();
+
+    return () => {
+      pal.removeEventListener("piix:poke", cancelEditing);
+      pal.removeEventListener("piix:ready", labelCanvas);
+    };
+  }, [editing]);
+
   async function logout() {
     setError(null);
     try {
       await apiFetch("/api/auth/logout", { method: "POST" });
-      router.replace("/login", { transitionTypes: ["nav-back"] });
+      router.replace("/login");
     } catch {
       setError("Could not log out");
     }
@@ -106,8 +130,9 @@ function ProfileContent({ user }: { user: Me }) {
           }),
         }),
       );
-      setEditing(false);
       setMessage("Profile updated.");
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      setEditing(false);
     } catch (updateError) {
       setError(
         updateError instanceof Error
@@ -171,7 +196,7 @@ function ProfileContent({ user }: { user: Me }) {
       .join("") || profile.user.username.slice(0, 2);
 
   return (
-    <div className="min-h-screen bg-paper text-ink">
+    <div className="crt-page-background min-h-screen text-ink">
       <DashboardHeader user={user} xp={profile.user.xp ?? 0} />
 
       <main className="mx-auto w-[min(1120px,calc(100%-40px))] py-[clamp(38px,7vw,76px)] pb-20">
@@ -185,15 +210,21 @@ function ProfileContent({ user }: { user: Me }) {
           const level = Math.min(Math.floor(xp / 100), 4);
           const progress = level === 4 ? 100 : xp % 100;
           return (
-            <section className={`${cardClass} mb-8 p-5`} aria-label="XP level">
+            <section className={`${cardClass} relative mb-8 p-5`} aria-label="XP level">
+              <PiixPal
+                pal="kitty"
+                at={0.94}
+                scale={5}
+                edge="box"
+                on="[aria-label='XP level']"
+                className="pointer-events-none"
+              />
               <h2 className={`${minecraftBold.className} mb-3 mt-0 text-lg font-extrabold`}>Your progress</h2>
               <div className="mb-2 flex items-center justify-between gap-3">
                 <h2 className="m-0 text-xl font-extrabold">{rankName(level)}</h2>
                 <span className="font-mono text-sm font-bold">{level + 1}/5 · {xp} XP</span>
               </div>
-              <div className="h-3 overflow-hidden border border-ink bg-white" role="progressbar" aria-label="Progress to next level" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-                <span className="block h-full bg-acid" style={{ width: `${progress}%` }} />
-              </div>
+              <div role="progressbar" aria-label="Progress to next level" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100} suppressHydrationWarning dangerouslySetInnerHTML={{ __html: `<piix-progress value="${progress}"></piix-progress>` }} />
               <p className="mb-0 mt-2 text-sm text-ink-soft">{level === 0 ? "Start grinding boy" : level === 4 ? "Top level reached" : `${100 - progress} XP to ${rankName(level + 1)}`}</p>
             </section>
           );
@@ -235,7 +266,7 @@ function ProfileContent({ user }: { user: Me }) {
                       "Oracle",
                     ][Math.min(Math.floor((profile.user.xp ?? 0) / 100), 4)]}
                   </span>
-                  <span className="inline-flex items-center gap-1.5 rounded-md border-2 border-ink bg-[#e7e0ff] px-1.5 py-1 text-sm font-extrabold leading-none text-[#4e3c9a]">
+                  <span className="rank-badge inline-flex items-center gap-1.5 px-2 py-1 text-sm font-extrabold leading-none text-[#4e3c9a]">
                     <RankIcon level={Math.floor((profile.user.xp ?? 0) / 100)} className="size-7 p-1" />
                     {rankName(Math.floor((profile.user.xp ?? 0) / 100))}
                   </span>
@@ -264,12 +295,13 @@ function ProfileContent({ user }: { user: Me }) {
                     </dd>
                   </div>
                 </dl>
-                <button
-                  className={`${primaryButtonClass} mt-6 w-full`}
+                <PiixButton
+                  className="mt-6 w-full font-extrabold"
                   onClick={() => setEditing(true)}
+                  type="button"
                 >
                   Edit profile
-                </button>
+                </PiixButton>
               </>
             ) : (
               <form className="mt-4 grid gap-4" onSubmit={updateProfile}>
@@ -279,6 +311,8 @@ function ProfileContent({ user }: { user: Me }) {
                     className={inputClass}
                     name="username"
                     defaultValue={profile.user.username}
+                    maxLength={9}
+                    minLength={2}
                     required
                   />
                 </label>
@@ -316,32 +350,52 @@ function ProfileContent({ user }: { user: Me }) {
                     <option>Final year</option>
                   </select>
                 </label>
-                <div className="flex flex-wrap gap-2">
-                  <button className={primaryButtonClass}>Save changes</button>
+                <div className="inline-flex items-center gap-1">
                   <button
-                    className="px-2 py-2.5 font-bold text-violet underline underline-offset-4"
+                    aria-label="Save changes"
+                    className="inline-flex size-16 items-center justify-center border-0 bg-transparent p-0 transition-transform hover:scale-105 disabled:cursor-not-allowed disabled:opacity-50"
+                    title="Save changes"
+                    type="submit"
+                  >
+                    <PiixSprite name="floppy" size={48} aria-hidden="true" />
+                  </button>
+                  <button
+                    aria-label="Cancel profile editing"
+                    className="relative grid size-5 shrink-0 translate-y-3 place-items-center border-0 bg-transparent p-0"
+                    title="Cancel"
                     type="button"
                     onClick={() => setEditing(false)}
                   >
-                    Cancel
+                    <span className="sr-only">Cancel</span>
+                    <PiixPal
+                      at={0.5}
+                      aria-hidden="true"
+                      id="profile-cancel-pal"
+                      make="AQ4MA_U4OI8AAH-mHBsSJgMCBQUCAAUHAAAIBAZDYW5jZWzw8LARMAIRQAIREAIRYAJBgAIhkEFwEQIAAhFQEQIgAhFAAQJAAgHwAA"
+                    />
                   </button>
                 </div>
               </form>
             )}
 
             <div className="mt-6 flex flex-wrap gap-2 border-t-2 border-ink pt-5">
-              <button
-                className="inline-flex items-center gap-2 rounded-lg bg-[#f0edf8] px-3 py-2.5 font-bold"
+              <PiixButton
+                className="text-lg font-black"
+                tone="coral"
                 onClick={logout}
+                type="button"
               >
                 Log out
-              </button>
-              <button
-                className="inline-flex items-center gap-2 rounded-lg bg-[#f0edf8] px-3 py-2.5 font-bold"
+              </PiixButton>
+              <PiixButton
+                className="text-lg font-black"
+                tone="ink"
                 onClick={() => setReporting((value) => !value)}
+                type="button"
               >
-                <Flag /> Report bugs
-              </button>
+                <span className="inline-flex items-center gap-2"><Flag /> Report bugs</span>
+                <PiixPal pal="bitbug" at={0.9} scale={2} edge="box" />
+              </PiixButton>
             </div>
 
             {reporting && (
@@ -356,7 +410,7 @@ function ProfileContent({ user }: { user: Me }) {
                     required
                   />
                 </label>
-                <button className={primaryButtonClass}>Submit report</button>
+                <PiixButton className="justify-self-start text-lg font-black" tone="lime" size="lg" type="submit">Submit report</PiixButton>
               </form>
             )}
           </aside>
@@ -395,18 +449,6 @@ function ProfileContent({ user }: { user: Me }) {
                 <strong className="text-4xl font-black">
                   {profile.success_rate}%
                 </strong>
-              </div>
-              <div
-                className="h-3 overflow-hidden rounded-full bg-[#e9e5dc]"
-                role="progressbar"
-                aria-valuenow={profile.success_rate}
-                aria-valuemin={0}
-                aria-valuemax={100}
-              >
-                <span
-                  className="block h-full rounded-full bg-acid"
-                  style={{ width: `${profile.success_rate}%` }}
-                />
               </div>
               <p className="m-0 leading-relaxed text-ink-soft">
                 <strong className="text-ink">{profile.prediction_count}</strong>{" "}
@@ -537,8 +579,6 @@ function ProfileContent({ user }: { user: Me }) {
 
 export default function ProfilePage() {
   return (
-    <PageTransition>
-      <AuthGuard>{(user) => <ProfileContent user={user} />}</AuthGuard>
-    </PageTransition>
+    <AuthGuard>{(user) => <ProfileContent user={user} />}</AuthGuard>
   );
 }

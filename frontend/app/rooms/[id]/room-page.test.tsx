@@ -28,7 +28,6 @@ const openMarket = {
   ends_at: "2026-11-02T11:00:00+00:00",
   lockout_at: "2026-11-02T10:00:00+00:00",
   status: "open",
-  grant_pts: 100,
   legacy: false,
   topics: [{ id: 9, title: "IAS machine", tier: "high", my_bet: { side: "hit", stake: 20 } }],
 };
@@ -40,7 +39,7 @@ describe("RoomPage", () => {
     apiMock.mockReset();
     apiMock.mockImplementation(async (path) => {
       if (path === "/api/markets/5") return openMarket;
-      if (path === "/api/time") return { now: "2026-11-01T10:00:00+00:00", pilot_admin_code_enabled: true };
+      if (path === "/api/time") return { now: "2026-11-01T10:00:00+00:00" };
       return { ok: true };
     });
   });
@@ -60,7 +59,7 @@ describe("RoomPage", () => {
         paper_available: true,
         topics: [{ id: 9, title: "IAS machine", tier: "high", outcome: "miss", pool: { hit: 20, miss: 10 }, my_bet: { side: "hit", stake: 20, payout: 0, net: -20 } }],
       };
-      return { now: "2026-11-03T10:00:00+00:00", pilot_admin_code_enabled: true };
+      return { now: "2026-11-03T10:00:00+00:00" };
     });
     render(<RoomPage />);
     expect(await screen.findByText(/outcome: miss/i)).toBeInTheDocument();
@@ -71,6 +70,15 @@ describe("RoomPage", () => {
 
   it("posts a final integer bet through the API", async () => {
     const user = userEvent.setup();
+    apiMock.mockImplementation(async (path) => {
+      if (path === "/api/markets/5") return {
+        ...openMarket,
+        topics: [{ id: 9, title: "IAS machine", tier: "high" }],
+      };
+      if (path === "/api/time") return { now: "2026-11-01T10:00:00+00:00" };
+      if (path === "/api/bets") return { id: 1, receipt_time: "2026-11-01T10:01:00+00:00", balance: 68 };
+      return { ok: true };
+    });
     render(<RoomPage />);
     await screen.findByRole("heading", { name: /fcoa/i });
     await user.selectOptions(screen.getByLabelText(/prediction for ias machine/i), "miss");

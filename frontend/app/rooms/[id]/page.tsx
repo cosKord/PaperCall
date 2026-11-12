@@ -13,13 +13,14 @@ import { PageNavbar } from "@/components/page-navbar";
 import { MarketSchedule } from "@/components/market-schedule";
 import { PayoutEstimate } from "@/components/payout-estimate";
 import { PoolDistribution } from "@/components/pool-distribution";
-import { PageTransition } from "@/components/page-transition";
 import { apiFetch } from "@/lib/api-client";
+import { usePlacedBets } from "@/lib/use-placed-bets";
 import type { MarketDetail, Me, TimeResponse } from "@/types/api";
 
 function RoomContent({ user, marketId }: { user: Me; marketId: number }) {
+  const { balance, recordBet, currentTopic } = usePlacedBets(user.balance);
   const [market, setMarket] = useState<MarketDetail | null>(null);
-  const [serverNow, setServerNow] = useState<string | null>(null);
+  const [countdownTarget, setCountdownTarget] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -29,8 +30,9 @@ function RoomContent({ user, marketId }: { user: Me; marketId: number }) {
         apiFetch<MarketDetail>(`/api/markets/${marketId}`),
         apiFetch<TimeResponse>("/api/time"),
       ]);
+      const remaining = Date.parse(detail.lockout_at) - Date.parse(clock.now);
       setMarket(detail);
-      setServerNow(clock.now);
+      setCountdownTarget(new Date(Date.now() + remaining).toISOString());
     } catch (loadError) {
       setError(
         loadError instanceof Error ? loadError.message : "Could not load room",
@@ -47,7 +49,7 @@ function RoomContent({ user, marketId }: { user: Me; marketId: number }) {
 
   useEffect(() => {
     if (market?.status !== "open") return;
-    const timer = window.setInterval(() => void load(), 5000);
+    const timer = window.setInterval(() => void load(), 30_000);
     return () => window.clearInterval(timer);
   }, [load, market?.status]);
 
@@ -80,7 +82,7 @@ function RoomContent({ user, marketId }: { user: Me; marketId: number }) {
 
   return (
     <>
-      <DashboardHeader user={user} />
+      <DashboardHeader user={{ ...user, balance }} />
 
       <div className="mt-6">
         <PageNavbar />
@@ -96,9 +98,9 @@ function RoomContent({ user, marketId }: { user: Me; marketId: number }) {
           </h1>
           <MarketSchedule startsAt={market.starts_at} endsAt={market.ends_at} />
         </div>
-        {serverNow && (
-          <div className="border-2 border-ink bg-white px-4 py-2 font-mono text-xs font-bold text-ink shadow-[3px_3px_0_#111]">
-            <Countdown target={market.lockout_at} serverNow={serverNow} />
+        {countdownTarget && (
+          <div className="max-w-full overflow-x-auto pb-2">
+            <Countdown target={countdownTarget} />
           </div>
         )}
       </div>
@@ -135,7 +137,7 @@ function RoomContent({ user, marketId }: { user: Me; marketId: number }) {
               No topics are available in this room yet.
             </p>
           )}
-          {market.topics.map((topic) => (
+          {market.topics.map(currentTopic).map((topic) => (
             <article
               className="border-2 border-ink bg-surface p-[clamp(18px,4vw,30px)] shadow-[5px_5px_0_#111]"
               key={topic.id}
@@ -179,8 +181,11 @@ function RoomContent({ user, marketId }: { user: Me; marketId: number }) {
                   )}
                 </div>
               )}
-              {market.status === "open" && (
-                <BetForm topic={topic} balance={user.balance} onPlaced={load} />
+              {market.status === "open" && !topic.my_bet && (
+                <BetForm topic={topic} balance={balance} onPlaced={(topicId, bet, receipt) => {
+                  recordBet(topicId, bet, receipt);
+                  void load();
+                }} />
               )}
               {market.status === "closed" && !topic.my_bet && (
                 <p className="mb-0 border-2 border-ink bg-[#e7e0ff] p-3 text-sm font-bold text-ink">
@@ -201,30 +206,25 @@ export default function RoomPage() {
 
   if (!Number.isSafeInteger(marketId) || marketId < 1) {
     return (
-      <PageTransition>
-        <main className="mx-auto min-h-screen w-[min(1120px,calc(100%-32px))] py-10 text-ink">
+      <main className="mx-auto min-h-screen w-[min(1120px,calc(100%-32px))] py-10 text-ink">
           <h1 className="text-4xl font-black tracking-tight">
             That room doesn&apos;t exist.
           </h1>
           <Link
             className="font-bold text-violet underline underline-offset-4"
             href="/rooms"
-            transitionTypes={["nav-back"]}
           >
             Back to rooms
           </Link>
-        </main>
-      </PageTransition>
+      </main>
     );
   }
 
   return (
-    <PageTransition>
-      <main className="mx-auto min-h-screen w-[min(1120px,calc(100%-32px))] pb-16 text-ink">
+    <main className="mx-auto min-h-screen w-[min(1120px,calc(100%-32px))] pb-16 text-ink">
         <AuthGuard>
           {(user) => <RoomContent user={user} marketId={marketId} />}
         </AuthGuard>
-      </main>
-    </PageTransition>
+    </main>
   );
 }

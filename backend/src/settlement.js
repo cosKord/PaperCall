@@ -34,7 +34,7 @@ async function calculate(db, marketId, rawOutcomes) {
       payouts[bet.id] = { amount, reason, user_id: bet.userId };
     }
   }
-  return { outcomes, payouts };
+  return { outcomes, payouts, topics };
 }
 
 function previewDigest(marketId, paperHash, outcomes, payouts) {
@@ -95,25 +95,30 @@ export async function confirmSettlement(adminId, marketId, digest) {
     for (const [topicId, outcome] of Object.entries(calculated.outcomes)) {
       await tx.topic.update({ where: { id: Number(topicId) }, data: { outcome } });
     }
-    const settledBets = await tx.bet.findMany({ where: { id: { in: Object.keys(calculated.payouts).map(Number) } }, select: { id: true, topicId: true, side: true, userId: true } });
-    for (const [betId, payout] of Object.entries(calculated.payouts)) {
-      await tx.bet.update({ where: { id: Number(betId) }, data: { payout: payout.amount } });
-      const bet = settledBets.find((item) => item.id === Number(betId));
-      const outcome = calculated.outcomes[String(bet.topicId)];
-      if (outcome !== "void") await tx.user.update({ where: { id: bet.userId }, data: { xp: { increment: bet.side === outcome ? 10 : 2 } } });
-      if (payout.amount) {
-        await tx.ledger.create({ data: { userId: payout.user_id, marketId, betId: Number(betId), amount: payout.amount, reason: payout.reason, createdAt: now } });
+    const credits = [];
+    const xpByUser = new Map();
+    let payoutTotal = 0;
+    for (const topic of calculated.topics) {
+      const outcome = calculated.outcomes[topic.id];
+      for (const bet of topic.bets) {
+        const { amount, reason } = calculated.payouts[bet.id];
+        await tx.bet.update({ where: { id: bet.id }, data: { payout: amount } });
+        if (outcome !== "void") {
+          const xp = bet.side === outcome ? 10 : 2;
+          xpByUser.set(bet.userId, (xpByUser.get(bet.userId) ?? 0) + xp);
+        }
+        if (amount > 0) {
+          credits.push({ userId: bet.userId, marketId, betId: bet.id, amount, reason, createdAt: now });
+          payoutTotal += amount;
+        }
       }
     }
-    const payoutTotal = Object.values(calculated.payouts).reduce((sum, item) => sum + item.amount, 0);
+    for (const [userId, xp] of [...xpByUser].sort(([a], [b]) => a - b)) {
+      await tx.user.update({ where: { id: userId }, data: { xp: { increment: xp } } });
+    }
+    if (credits.length) await tx.ledger.createMany({ data: credits });
     await tx.market.update({ where: { id: marketId }, data: { status: "settled", settledAt: now } });
     await tx.auditLog.create({ data: { actorId: adminId, action: "settle", detail: { market_id: marketId, digest, payout_total: payoutTotal }, createdAt: now } });
     return { payout_total: payoutTotal, status: "settled" };
   }, { isolationLevel: "Serializable" });
-}
-
-export async function settleConfirmed(adminId, marketId, outcomes, confirmed) {
-  if (confirmed !== true) throw badRequest("Confirm final settlement");
-  const preview = await previewSettlement(adminId, marketId, outcomes);
-  return confirmSettlement(adminId, marketId, preview.digest);
 }

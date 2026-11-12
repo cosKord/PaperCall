@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 
 import { BrandName } from "@/components/brand-name";
-import { PageTransition } from "@/components/page-transition";
 
 function renderBrandText(text: string): ReactNode[] {
   return text.split(/(PaperCall)/g).map((part, index) =>
@@ -186,8 +185,7 @@ function renderMarkdown(content: string) {
 
 export function LegalDocument({ title, content }: { title: string; content: string }) {
   return (
-    <PageTransition>
-      <main className="min-h-screen bg-paper text-ink">
+    <main className="min-h-screen bg-paper text-ink">
         <header className="flex items-center justify-between gap-4 border-b-2 border-ink px-[clamp(22px,5vw,74px)] py-5">
           <Link className="font-black no-underline" href="/"><BrandName /></Link>
           <Link className="font-bold text-ink-soft underline underline-offset-4" href="/">Back to home</Link>
@@ -199,7 +197,6 @@ export function LegalDocument({ title, content }: { title: string; content: stri
             {renderMarkdown(content)}
           </div>
         </article>
-      </main>
-    </PageTransition>
+    </main>
   );
 }

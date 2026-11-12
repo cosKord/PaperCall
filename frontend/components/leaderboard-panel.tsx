@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PiixSprite } from "@/components/piixpal";
 
 import { apiFetch } from "@/lib/api-client";
 import type { LeaderboardRow } from "@/types/api";
@@ -34,7 +35,15 @@ export function LeaderboardPanel() {
   }, []);
 
   return (
-    <aside className="sticky top-6 w-full min-w-0 overflow-hidden border-2 border-ink bg-surface shadow-[6px_6px_0_#111] max-[1100px]:static">
+    <aside className="relative sticky top-5 w-full min-w-0 overflow-visible border-2 border-ink bg-surface shadow-[6px_6px_0_#111] max-[1100px]:static">
+      <PiixSprite
+        name="loaf"
+        size={132}
+        render="pixel"
+        still
+        className="pointer-events-none absolute -top-[80px] right-[5%] z-10"
+        aria-hidden="true"
+      />
       <header className="border-b-2 border-ink bg-[#b9a0ff] px-5 py-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="m-0 text-xl font-black uppercase tracking-tight">Leaderboard</h2>

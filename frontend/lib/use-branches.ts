@@ -1,37 +1,51 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-
+import { useEffect, useSyncExternalStore } from "react";
 import { apiFetch } from "@/lib/api-client";
 
+const initial = { branches: [] as string[], loaded: false, error: null as string | null };
+let snapshot = initial;
+let expiresAt = 0;
+let inFlight: Promise<void> | undefined;
+const listeners = new Set<() => void>();
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+  return () => { listeners.delete(listener); };
+}
+
+function publish(next: typeof initial) {
+  snapshot = next;
+  for (const listener of listeners) listener();
+}
+
+// A refresh after an admin mutation supersedes any read started before it.
+function refresh() {
+  const request = apiFetch<string[]>("/api/branches")
+    .then((branches) => {
+      if (request !== inFlight) return;
+      expiresAt = Date.now() + 60_000;
+      publish({ branches, loaded: true, error: null });
+    })
+    .catch((error: unknown) => {
+      if (request !== inFlight) return;
+      expiresAt = 0;
+      publish({ ...snapshot, loaded: true, error: error instanceof Error ? error.message : "Could not load rooms." });
+    })
+    .finally(() => {
+      if (request === inFlight) inFlight = undefined;
+    });
+  inFlight = request;
+  return request;
+}
+
+const getSnapshot = () => snapshot;
+const getServerSnapshot = () => initial;
+
 export function useBranches() {
-  const [branches, setBranches] = useState<string[]>([]);
-  const [loaded, setLoaded] = useState(false);
-  const refresh = useCallback(async () => {
-    try {
-      const nextBranches = await apiFetch<string[]>("/api/branches");
-      setBranches(nextBranches);
-      return nextBranches;
-    } finally {
-      setLoaded(true);
-    }
-  }, []);
-
+  const state = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   useEffect(() => {
-    let active = true;
-    void apiFetch<string[]>("/api/branches")
-      .then((nextBranches) => {
-        if (!active) return;
-        setBranches(nextBranches);
-        setLoaded(true);
-      })
-      .catch(() => {
-        if (active) setLoaded(true);
-      });
-    return () => {
-      active = false;
-    };
+    if (!inFlight && Date.now() >= expiresAt) void refresh();
   }, []);
-
-  return { branches, refresh, loaded };
+  return { ...state, refresh };
 }

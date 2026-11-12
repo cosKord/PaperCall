@@ -1,18 +1,29 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import type { ReactNode } from "react";
-import { PixelReveal } from "@/components/pixel-reveal";
-import { CrtScanlines } from "@/components/crt-scanlines";
+import { BetHeartCelebration } from "@/components/bet-heart-celebration";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "PaperCall",
-  description: "Points-only exam prediction rooms",
+  description: "An exam prediction minigame, using virtual points",
+  icons: {
+    icon: [{ url: "/favicon.ico?v=2", type: "image/x-icon" }],
+    shortcut: "/favicon.ico?v=2",
+  },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode; }>) {
   return (
     <html lang="en">
-      <body><PixelReveal /><CrtScanlines />{children}</body>
+      <body>
+        <Script
+          src="https://piixpal.dvkk.dev/piixpal.js?v=ffd3f2a3"
+          strategy="beforeInteractive"
+        />
+        <BetHeartCelebration />
+        {children}
+      </body>
     </html>
   );
 }

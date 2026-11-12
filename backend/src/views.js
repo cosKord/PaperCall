@@ -38,17 +38,15 @@ export async function leaderboard(db = prisma, scope = "season", marketId = null
   return rows.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
 }
 
-export async function marketView(userId, marketId, db = prisma) {
-  const [market, user] = await Promise.all([
-    db.market.findUnique({
-      where: { id: marketId },
-      include: { topics: { orderBy: { id: "asc" }, include: { bets: true } } },
-    }),
-    db.user.findUnique({ where: { id: userId } }),
-  ]);
+export async function marketView(user, marketId, db = prisma) {
+  const market = await db.market.findUnique({ where: { id: marketId } });
   if (!market) throw badRequest("Market not found");
   if (user.role !== "admin" && (market.status === "draft" || market.legacy)) throw forbidden("Market unavailable");
-  const currentBalance = await balance(db, userId);
+  const [detail] = await marketViews(user.id, [market], db);
+  return detail;
+}
+
+function formatMarket(market, topics, pools) {
   const result = {
     id: market.id,
     subject: market.subject,
@@ -57,30 +55,51 @@ export async function marketView(userId, marketId, db = prisma) {
     ends_at: market.endsAt?.toISOString() || null,
     lockout_at: market.lockoutAt.toISOString(),
     status: marketPhase(market),
-    grant_pts: market.grantPts,
     legacy: market.legacy,
     topics: [],
   };
   if (market.status === "settled") result.paper_available = Boolean(market.paperPath);
-  for (const topic of market.topics) {
-    const item = { id: topic.id, title: topic.title, tier: topic.tier, max_stake: currentBalance };
-    const own = topic.bets.find((bet) => bet.userId === userId);
+  for (const topic of topics) {
+    const item = { id: topic.id, title: topic.title, tier: topic.tier, pool: pools.get(topic.id) ?? { hit: 0, miss: 0 } };
+    const [own] = topic.bets;
     if (own) {
       item.my_bet = { side: own.side, stake: own.stake };
       if (market.status === "settled") Object.assign(item.my_bet, { payout: own.payout, net: own.payout - own.stake });
     }
-    item.pool = {
-      hit: topic.bets.filter((bet) => bet.side === "hit").reduce((sum, bet) => sum + bet.stake, 0),
-      miss: topic.bets.filter((bet) => bet.side === "miss").reduce((sum, bet) => sum + bet.stake, 0),
-    };
     if (market.status === "settled") item.outcome = topic.outcome;
     result.topics.push(item);
   }
   return result;
 }
 
-export async function marketViews(userId, marketIds, db = prisma) {
-  return Promise.all(marketIds.map((marketId) => marketView(userId, marketId, db)));
+export async function marketViews(userId, markets, db = prisma) {
+  if (!markets.length) return [];
+  const marketIds = markets.map((market) => market.id);
+  const [topics, totals] = await db.$transaction([
+    db.topic.findMany({
+      where: { marketId: { in: marketIds } },
+      orderBy: { id: "asc" },
+      select: {
+        id: true, marketId: true, title: true, tier: true, outcome: true,
+        bets: { where: { userId }, select: { side: true, stake: true, payout: true } },
+      },
+    }),
+    db.bet.groupBy({
+      by: ["topicId", "side"],
+      where: { topic: { marketId: { in: marketIds } } },
+      _sum: { stake: true },
+    }),
+  ], { isolationLevel: "RepeatableRead" });
+
+  const topicsByMarket = new Map(markets.map((market) => [market.id, []]));
+  for (const topic of topics) topicsByMarket.get(topic.marketId).push(topic);
+  const pools = new Map();
+  for (const { topicId, side, _sum } of totals) {
+    const pool = pools.get(topicId) ?? { hit: 0, miss: 0 };
+    pool[side] = _sum.stake;
+    pools.set(topicId, pool);
+  }
+  return markets.map((market) => formatMarket(market, topicsByMarket.get(market.id), pools));
 }
 
 export async function profileView(userId, db = prisma) {

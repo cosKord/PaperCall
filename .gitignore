@@ -1,12 +1,13 @@
 exams.db
-__pycache__/
 .superpowers/
 .impeccable/
+.impeccable-cache/
 .env
 uploads/
 *.db
 *.db-*
 backups/
+logs/
 *.log
 backend/node_modules/
 backend/.npm-cache/
