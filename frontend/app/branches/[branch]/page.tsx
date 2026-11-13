@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AdminSubject } from "@/components/admin-subject";
 import { AuthGuard } from "@/components/auth-guard";
@@ -12,8 +12,8 @@ import { PlayerSubject } from "@/components/player-subject";
 import { SubjectForm } from "@/components/subject-form";
 import { apiFetch } from "@/lib/api-client";
 import { branchHighlight } from "@/lib/branch-colors";
+import { BRANCHES } from "@/lib/branches";
 import { usePlacedBets, type OnBetPlaced } from "@/lib/use-placed-bets";
-import { useBranches } from "@/lib/use-branches";
 import type { MarketDetail, Me } from "@/types/api";
 
 function SubjectList({
@@ -57,8 +57,11 @@ function BranchRoom({
   const [markets, setMarkets] = useState<MarketDetail[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const loadInFlight = useRef(false);
 
   const load = useCallback(async () => {
+    if (loadInFlight.current) return;
+    loadInFlight.current = true;
     setError(null);
     try {
       const details = await apiFetch<MarketDetail[]>(
@@ -72,6 +75,7 @@ function BranchRoom({
           : "Could not load this room",
       );
     } finally {
+      loadInFlight.current = false;
       setLoading(false);
     }
   }, [branch]);
@@ -81,11 +85,37 @@ function BranchRoom({
     return () => window.clearTimeout(timer);
   }, [load]);
 
+  const hasOpenMarket = markets.some((market) => market.status === "open");
+
   useEffect(() => {
-    if (!markets.some((market) => market.status === "open")) return;
-    const timer = window.setInterval(() => void load(), 30_000);
-    return () => window.clearInterval(timer);
-  }, [load, markets]);
+    if (!hasOpenMarket) return;
+    let timer: number | null = null;
+
+    const stop = () => {
+      if (timer !== null) window.clearInterval(timer);
+      timer = null;
+    };
+    const start = () => {
+      stop();
+      if (document.visibilityState !== "visible") return;
+      timer = window.setInterval(() => void load(), 8_000);
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") {
+        void load();
+        start();
+      } else {
+        stop();
+      }
+    };
+
+    start();
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    return () => {
+      stop();
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+    };
+  }, [hasOpenMarket, load]);
 
   const isAdmin = user.role === "admin";
   const bannerColor = branchHighlight(branch);
@@ -100,7 +130,18 @@ function BranchRoom({
   );
   const onPlaced: OnBetPlaced = (topicId, bet, receipt) => {
     recordBet(topicId, bet, receipt);
-    void load();
+    setMarkets((current) => current.map((market) =>
+      market.id === receipt.market_id
+        ? {
+            ...market,
+            topics: market.topics.map((topic) =>
+              topic.id === receipt.topic_id
+                ? { ...topic, my_bet: bet, pool: receipt.pool }
+                : topic,
+            ),
+          }
+        : market,
+    ));
   };
 
   return (
@@ -110,22 +151,22 @@ function BranchRoom({
         <div className="pt-[clamp(24px,4vw,40px)]"><PageNavbar /></div>
         <div className="relative isolate mt-7 overflow-hidden border-y-2 border-ink shadow-[0_5px_0_#111]" style={{ backgroundColor: bannerColor }}>
           <div
-            className="pointer-events-none absolute inset-0 opacity-25 [image-rendering:pixelated]"
+            className="pointer-events-none absolute inset-0 opacity-[.1] [image-rendering:pixelated]"
             aria-hidden="true"
             style={{
-              backgroundImage: "repeating-conic-gradient(rgba(255,255,255,.32) 0% 25%, transparent 0% 50%)",
-              backgroundSize: "128px 128px",
+              backgroundImage: "repeating-conic-gradient(rgba(255,255,255,.34) 0% 25%, transparent 0% 50%)",
+              backgroundSize: "125px 125px",
             }}
           />
           <div className="mx-auto flex min-h-56 w-[min(1080px,calc(100%-40px))] items-center justify-between gap-6 py-9 max-sm:min-h-48">
           <div className="relative">
-            <p className="mb-2 font-mono text-xs font-extrabold uppercase tracking-[.18em] text-ink-soft">
+            <p className="mb-3 inline-flex border-2 border-ink bg-ink px-3 py-1.5 font-mono text-xs font-extrabold uppercase tracking-[.18em] text-[#fff6df] shadow-[2px_2px_0_rgba(255,255,255,.35)]">
               {isAdmin ? "Admin room" : "Your prediction floor"}
             </p>
             <h1 className="m-0 text-[clamp(2.3rem,5vw,4.2rem)] font-black leading-none tracking-tight">
               Room: {branch}
             </h1>
-            <p className="mt-4 max-w-[52ch] leading-relaxed text-ink-soft">
+            <p className="mt-4 max-w-[52ch] text-xl font-semibold leading-relaxed text-[#fff6df] [text-shadow:1px_1px_0_rgba(17,17,17,.4)]">
               {isAdmin
                 ? "Create, lock and settle subjects from here."
                 : "Place each call separately. Live Hit and Miss pools show how points are distributed."}
@@ -196,24 +237,8 @@ function BranchRoom({
 export default function BranchPage() {
   const params = useParams<{ branch: string }>();
   const branch = params.branch.toUpperCase();
-  const { branches, loaded, error, refresh } = useBranches();
 
-  if (!loaded)
-    return (
-      <main className="crt-page-background grid min-h-screen place-items-center p-6 text-center" role="status">
-        <p className="font-bold text-ink-soft">Loading rooms…</p>
-      </main>
-    );
-
-  if (error)
-    return (
-      <main className="crt-page-background grid min-h-screen place-content-center justify-items-center gap-3 p-6">
-        <p className="font-bold text-danger" role="alert">{error}</p>
-        <button className="border-2 border-ink bg-acid px-4 py-2 font-bold" onClick={() => void refresh()}>Retry</button>
-      </main>
-    );
-
-  if (!branches.includes(branch))
+  if (!BRANCHES.includes(branch as (typeof BRANCHES)[number]))
     return (
       <main className="crt-page-background grid min-h-screen place-items-center p-6 text-center">
           <div>

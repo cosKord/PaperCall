@@ -9,6 +9,8 @@ uploads/
 backups/
 logs/
 *.log
+frontend-dev.bat
+backend-dev.bat
 backend/node_modules/
 backend/.npm-cache/
 backend/.env

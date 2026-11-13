@@ -25,7 +25,7 @@ export default function LandingPage() {
             className="group inline-flex items-center gap-2.5 text-[1.08rem] font-black tracking-tight no-underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-violet"
             href="/"
           >
-            <Image className="size-9 border-2 border-ink bg-white shadow-[2px_2px_0_#111] transition-transform group-hover:-rotate-3" src="/images/papercall-logo.png" alt="" width={36} height={36} priority />
+            <Image className="size-9 border-2 border-ink bg-white shadow-[2px_2px_0_#111] transition-transform group-hover:-rotate-3" src="/images/papercall-logo.png" alt="" width={36} height={36} unoptimized priority />
             <span className="flex items-center gap-3">
               <BrandName />
               <span className="border-l-2 border-dashed border-ink/45 pl-3 font-mono text-[9px] font-black uppercase leading-tight tracking-[.14em] text-ink-soft max-[760px]:hidden">
@@ -141,14 +141,14 @@ export default function LandingPage() {
           </div>
           </InteractiveSurface>
           <div>
-            <div className="relative mb-6 w-fit max-w-full">
+            <div className="mb-6">
               <h2 className="m-0 text-[clamp(2.3rem,5vw,4.4rem)] font-black leading-[.95] tracking-tight">
                 Walk into your branch room.
               </h2>
               <PiixSprite
                 name="inbox"
                 size={132}
-                className="pointer-events-none absolute left-full top-1/2 -translate-y-1/2 max-[900px]:left-auto max-[900px]:right-0 max-[900px]:top-full max-[900px]:translate-y-0 max-[900px]:scale-75"
+                className="pointer-events-none mt-4 ml-auto block"
                 aria-hidden="true"
               />
             </div>
@@ -165,14 +165,14 @@ export default function LandingPage() {
               <p className="mb-3 font-mono text-xs font-extrabold uppercase tracking-[.18em] text-ink-soft">
                 How calls work
               </p>
-              <div className="mb-5 flex items-center gap-3">
+              <div className="mb-5">
                 <h2 className="m-0 max-w-[12ch] text-[clamp(2.2rem,5vw,4.2rem)] font-black leading-[.95] tracking-tight">
                   Follow the pool. Size your call.
                 </h2>
                 <PiixSprite
                   name="token"
                   size={100}
-                  className="shrink-0"
+                  className="mt-4 ml-auto block"
                   aria-hidden="true"
                 />
               </div>

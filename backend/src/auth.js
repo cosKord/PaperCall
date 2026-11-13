@@ -1,8 +1,8 @@
 import {
   AppError,
+  BRANCHES,
   badRequest,
   forbidden,
-  loadBranches,
   prisma,
   secureToken,
   sha256,
@@ -10,6 +10,28 @@ import {
   unauthorized,
   verifyTotp,
 } from "./lib.js";
+
+function usernameBase(identity, email) {
+  const metadata = identity.user_metadata && typeof identity.user_metadata === "object"
+    ? identity.user_metadata
+    : {};
+  const raw = metadata.given_name
+    || String(metadata.full_name || metadata.name || "").trim().split(/\s+/, 1)[0]
+    || email.split("@", 1)[0]
+    || "Player";
+  const sanitized = String(raw).normalize("NFKD").replace(/[^A-Za-z0-9_-]/g, "");
+  return (sanitized || "Player").slice(0, 112);
+}
+
+async function availableUsername(tx, base) {
+  for (let suffix = 0; suffix < 1000; suffix += 1) {
+    const candidate = suffix === 0 ? base : `${base}${suffix + 1}`;
+    if (!(await tx.user.findUnique({ where: { username: candidate }, select: { id: true } }))) {
+      return candidate;
+    }
+  }
+  return `${base}${Date.now().toString(36)}`.slice(0, 120);
+}
 
 export async function createAppSession(accessToken, branch) {
   const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/$/, "");
@@ -40,8 +62,8 @@ export async function createAppSession(accessToken, branch) {
   }
 
   const normalizedBranch = branch ? String(branch).trim().toUpperCase() : null;
-  const availableBranches = normalizedBranch ? await loadBranches() : [];
-  if (normalizedBranch && !availableBranches.includes(normalizedBranch)) throw badRequest("Choose a valid branch");
+  if (normalizedBranch && !BRANCHES.includes(normalizedBranch)) throw badRequest("Choose a valid branch");
+  const defaultUsername = usernameBase(identity, normalizedEmail);
   const user = await prisma.$transaction(async (tx) => {
     let account = await tx.user.findUnique({ where: { supabaseUserId: authUserId } });
     if (!account) account = await tx.user.findUnique({ where: { email: normalizedEmail } });
@@ -49,7 +71,13 @@ export async function createAppSession(accessToken, branch) {
 
     if (!account) {
       return tx.user.create({
-        data: { email: normalizedEmail, supabaseUserId: authUserId, branch: normalizedBranch, active: true },
+        data: {
+          email: normalizedEmail,
+          supabaseUserId: authUserId,
+          username: await availableUsername(tx, defaultUsername),
+          branch: normalizedBranch,
+          active: true,
+        },
       });
     }
 
@@ -61,6 +89,7 @@ export async function createAppSession(accessToken, branch) {
       where: { id: account.id },
       data: {
         supabaseUserId: authUserId,
+        ...(!account.username ? { username: await availableUsername(tx, defaultUsername) } : {}),
         ...(!account.branch && normalizedBranch ? { branch: normalizedBranch } : {}),
       },
     });

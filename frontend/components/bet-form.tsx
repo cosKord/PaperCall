@@ -1,40 +1,40 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useState } from "react";
+import type { MouseEvent } from "react";
 
-import { PayoutEstimate } from "@/components/payout-estimate";
+import { PiixButton } from "@/components/piixpal";
 import { apiFetch } from "@/lib/api-client";
+import { updateCachedBalance } from "@/lib/use-me";
 import type { OnBetPlaced } from "@/lib/use-placed-bets";
 import type { BetReceipt, BetSide, Topic } from "@/types/api";
 
 const fieldClass =
-  "min-h-11 w-full border-2 border-ink bg-white px-3 py-2.5 text-ink outline-none focus:ring-3 focus:ring-violet/30";
+  "min-h-11 w-full border-0 bg-white px-3 py-2.5 text-ink outline-none";
 
 export function BetForm({ topic, balance, onPlaced }: {
   topic: Topic;
   balance: number;
   onPlaced: OnBetPlaced;
 }) {
-  const [side, setSide] = useState<BetSide>("hit");
   const [stake, setStake] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const validStake = Number.isSafeInteger(stake) && stake >= 1 && stake <= balance;
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function placeCall(selectedSide: BetSide, source: HTMLElement) {
     if (!validStake) return;
 
-    const placeButton = event.currentTarget.querySelector("button");
     setBusy(true);
     setError(null);
     try {
       const receipt = await apiFetch<BetReceipt>("/api/bets", {
         method: "POST",
-        body: JSON.stringify({ topic_id: topic.id, side, stake }),
+        body: JSON.stringify({ topic_id: topic.id, side: selectedSide, stake }),
       });
-      const buttonRect = placeButton?.getBoundingClientRect();
-      onPlaced(topic.id, { side, stake }, receipt);
+      const buttonRect = source.getBoundingClientRect();
+      updateCachedBalance(receipt.balance);
+      onPlaced(topic.id, { side: selectedSide, stake }, receipt);
       window.dispatchEvent(
         new CustomEvent("papercall:bet-placed", {
           detail: buttonRect
@@ -50,23 +50,45 @@ export function BetForm({ topic, balance, onPlaced }: {
   }
 
   return (
-    <form className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(120px,.7fr)_auto] sm:items-end" onSubmit={submit}>
-      <label className="grid gap-1.5 text-sm font-bold">
-        Prediction
-        <select className={fieldClass} aria-label={`Prediction for ${topic.title}`} value={side} onChange={(event) => setSide(event.target.value as BetSide)}>
-          <option value="hit">Hit</option>
-          <option value="miss">Miss</option>
-        </select>
-      </label>
-      <label className="grid gap-1.5 text-sm font-bold">
+    <form className="grid justify-items-center gap-3" onSubmit={(event) => event.preventDefault()}>
+      <label className="grid w-full max-w-[150px] gap-1.5 text-center text-sm font-bold">
         Stake
-        <input className={fieldClass} aria-label={`Stake for ${topic.title}`} type="number" min="1" max={balance} step="1" value={stake} onChange={(event) => setStake(Number(event.target.value))} required />
+        <span
+          className="block bg-ink p-[4px] focus-within:ring-3 focus-within:ring-violet/30"
+          style={{
+            clipPath:
+              "polygon(6px 0, calc(100% - 6px) 0, calc(100% - 6px) 2px, 100% 2px, 100% calc(100% - 6px), calc(100% - 2px) calc(100% - 6px), calc(100% - 2px) 100%, 6px 100%, 6px calc(100% - 2px), 0 calc(100% - 2px), 0 6px, 2px 6px, 2px 2px, 6px 2px)",
+          }}
+        >
+          <input className={fieldClass} aria-label={`Stake for ${topic.title}`} type="number" min="1" max={balance} step="1" value={stake} onChange={(event) => setStake(Number(event.target.value))} required />
+        </span>
       </label>
-      <button aria-label={`Place call on ${topic.title}`} className="min-h-11 justify-self-start border-2 border-ink bg-acid px-4 py-2.5 font-black text-ink shadow-[3px_3px_0_#111] disabled:cursor-not-allowed disabled:opacity-50" disabled={busy || !validStake}>
-        {busy ? "Placing…" : "Place call"}
-      </button>
-      {validStake && <div className="sm:col-span-3"><PayoutEstimate pool={topic.pool} side={side} stake={stake} /></div>}
-      {error && <p className="m-0 text-sm font-bold text-danger sm:col-span-3" role="alert">{error}</p>}
+      <fieldset className="m-0 min-w-0 border-0 p-0">
+        <legend className="sr-only">Prediction</legend>
+        <div className="flex items-center justify-center gap-2" role="group" aria-label={`Prediction for ${topic.title}`}>
+          <PiixButton
+            className="font-black"
+            disabled={busy || !validStake}
+            onClick={(event: MouseEvent<HTMLElement>) => void placeCall("hit", event.currentTarget)}
+            size="md"
+            tone="lime"
+            type="button"
+          >
+            Hit
+          </PiixButton>
+          <PiixButton
+            className="font-black"
+            disabled={busy || !validStake}
+            onClick={(event: MouseEvent<HTMLElement>) => void placeCall("miss", event.currentTarget)}
+            size="md"
+            tone="coral"
+            type="button"
+          >
+            Miss
+          </PiixButton>
+        </div>
+      </fieldset>
+      {error && <p className="m-0 text-center text-sm font-bold text-danger" role="alert">{error}</p>}
     </form>
   );
 }

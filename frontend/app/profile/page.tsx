@@ -10,6 +10,8 @@ import { Flag } from "@/components/icons";
 import { RankIcon, rankName } from "@/components/rank-icons";
 import { minecraftBold } from "@/lib/fonts";
 import { apiFetch } from "@/lib/api-client";
+import { profileSceneMarkup } from "@/lib/profile-scene";
+import { clearMeCache } from "@/lib/use-me";
 import type { Me, ProfileResponse } from "@/types/api";
 
 const inputClass =
@@ -106,6 +108,7 @@ function ProfileContent({ user }: { user: Me }) {
     setError(null);
     try {
       await apiFetch("/api/auth/logout", { method: "POST" });
+      clearMeCache();
       router.replace("/login");
     } catch {
       setError("Could not log out");
@@ -248,7 +251,15 @@ function ProfileContent({ user }: { user: Me }) {
         )}
 
         <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(260px,.78fr)_minmax(0,1.22fr)]">
-          <aside className={`${cardClass} p-[clamp(20px,3vw,30px)]`}>
+          <aside className={`${cardClass} relative min-h-[840px] overflow-hidden p-[clamp(20px,3vw,30px)]`}>
+            <div
+              aria-hidden="true"
+              className="profile-rank-scene"
+              dangerouslySetInnerHTML={{
+                __html: profileSceneMarkup(profile.rank),
+              }}
+            />
+            <div className="relative z-10">
             <div className="mb-[22px] grid size-[156px] place-items-center rounded-full bg-[#e6e0ff] text-[2.6rem] font-black text-night">
               <span>{initials.toUpperCase()}</span>
             </div>
@@ -312,7 +323,7 @@ function ProfileContent({ user }: { user: Me }) {
                     name="username"
                     defaultValue={profile.user.username}
                     maxLength={9}
-                    minLength={2}
+                    minLength={3}
                     required
                   />
                 </label>
@@ -389,11 +400,11 @@ function ProfileContent({ user }: { user: Me }) {
               </PiixButton>
               <PiixButton
                 className="text-lg font-black"
-                tone="ink"
+                tone="sun"
                 onClick={() => setReporting((value) => !value)}
                 type="button"
               >
-                <span className="inline-flex items-center gap-2"><Flag /> Report bugs</span>
+                <span className="inline-flex items-center gap-2"> Report bugs</span>
                 <PiixPal pal="bitbug" at={0.9} scale={2} edge="box" />
               </PiixButton>
             </div>
@@ -413,6 +424,7 @@ function ProfileContent({ user }: { user: Me }) {
                 <PiixButton className="justify-self-start text-lg font-black" tone="lime" size="lg" type="submit">Submit report</PiixButton>
               </form>
             )}
+            </div>
           </aside>
 
           <section className="grid gap-[18px]">

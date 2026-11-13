@@ -26,7 +26,7 @@ export function TapedExamPaper({
             <span>Date: 6/7/69</span>
           </div>
         </header>
-        <div className="pt-8">{children}</div>
+        <div className="pt-8 [container-type:inline-size]">{children}</div>
       </div>
     </section>
   );

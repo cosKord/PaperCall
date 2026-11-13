@@ -9,6 +9,7 @@ import { Coins } from "@/components/icons";
 import { BrandName } from "@/components/brand-name";
 import { PiixGlowButton } from "@/components/piixpal";
 import { displayName } from "@/lib/branches";
+import { updateCachedMe } from "@/lib/use-me";
 import type { Me, WelcomeGrantResponse } from "@/types/api";
 import { apiFetch } from "@/lib/api-client";
 
@@ -47,6 +48,11 @@ export function DashboardHeader({
         "/api/welcome-grant/claim",
         { method: "POST" },
       );
+      updateCachedMe((current) => ({
+        ...current,
+        balance: result.balance,
+        welcome_grant_available: false,
+      }));
       onWelcomeClaimed?.(result.balance);
       setClaimMessage(
         result.granted
@@ -74,16 +80,16 @@ export function DashboardHeader({
         href="/rooms"
         aria-label="PaperCall dashboard"
       >
-        <Image className="size-[34px] border-2 border-ink shadow-[2px_2px_0_#111]" src="/images/papercall-logo.png" alt="" width={34} height={34} priority />
+        <Image className="size-[34px] border-2 border-ink shadow-[2px_2px_0_#111]" src="/images/papercall-logo.png" alt="" width={34} height={34} unoptimized priority />
         <BrandName />
       </Link>
 
       <div className="flex items-center gap-3">
         {user.role === "player" && (
           <div className="relative">
-            <PiixGlowButton size="sm"palette="violet" look="chrome" pixel="2">
+            <PiixGlowButton size="sm"palette="paper" look="glass" pixel="2">
               <span
-                className="inline-flex items-center justify-center gap-2 font-bold"
+                className="inline-flex items-center justify-center gap-2 font-bold text-ink"
                 aria-label={`Balance: ${balance} points`}
               >
                 <Coins />

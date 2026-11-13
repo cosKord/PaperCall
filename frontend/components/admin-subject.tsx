@@ -1,9 +1,9 @@
 "use client";
 
 import { FormEvent, useMemo, useState } from "react";
-import Link from "next/link";
 
 import { Flag, Lock, Plus, Trash, Upload } from "@/components/icons";
+import { invalidateLeaderboardClientCache } from "@/components/leaderboard-panel";
 import { MarketSchedule } from "@/components/market-schedule";
 import { PiixButton } from "@/components/piixpal";
 import { PoolDistribution } from "@/components/pool-distribution";
@@ -32,6 +32,8 @@ export function AdminSubject({
   const [message, setMessage] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [scrapping, setScrapping] = useState(false);
+  const [expanded, setExpanded] = useState(market.status === "open");
+  const contentId = `admin-subject-${market.id}`;
   const allSelected = useMemo(
     () =>
       market.topics.length > 0 &&
@@ -160,6 +162,7 @@ export function AdminSubject({
         method: "POST",
         body: JSON.stringify({ digest: preview.digest }),
       });
+      invalidateLeaderboardClientCache();
       setPreview(null);
       setMessage("Subject settled. Player balances are updated.");
       await onRefresh();
@@ -173,29 +176,49 @@ export function AdminSubject({
   }
 
   return (
-    <article className="overflow-hidden border-2 border-ink bg-surface shadow-[6px_6px_0_#111]">
-      <header className="flex items-start justify-between gap-5 border-b-2 border-ink bg-white px-6 py-5 max-sm:flex-col">
+    <article className="pixel-subject-card overflow-hidden border-2 border-ink bg-[#f1dfa5]">
+      <header className={`flex items-start justify-between gap-5 border-b-2 bg-[#f5d76e] px-6 py-5 transition-colors duration-200 max-sm:flex-col ${expanded ? "border-ink" : "border-transparent"}`}>
         <div>
           <h2 className="m-0 text-2xl font-black tracking-tight">
-            <Link
-              className="no-underline hover:underline"
-              href={`/rooms/${market.id}`}
-            >
-              {market.subject}
-            </Link>
+            {market.subject}
           </h2>
           <p className="mb-0 text-sm font-bold text-ink-soft">
             {market.exam_type} · {market.status}
           </p>
           <MarketSchedule startsAt={market.starts_at} endsAt={market.ends_at} />
+          {market.status === "settled" && market.paper_available ? (
+            <a
+              className="mt-3 inline-flex font-bold text-violet underline underline-offset-4"
+              href={`/api/markets/${market.id}/paper`}
+            >
+              Download question paper
+            </a>
+          ) : null}
         </div>
 
-        <span className="border-2 border-ink bg-[#e7e0ff] px-3 py-2 font-mono text-xs font-bold uppercase text-ink">
-          {market.status}
-        </span>
+        <div className="flex shrink-0 items-center gap-2">
+          <span className="border-2 border-ink bg-[#e7e0ff] px-3 py-2 font-mono text-xs font-bold uppercase text-ink">
+            {market.status}
+          </span>
+          <button
+            className="min-h-10 border-2 border-ink bg-paper px-3 py-2 font-mono text-xs font-black uppercase shadow-[3px_3px_0_#111]"
+            type="button"
+            aria-controls={contentId}
+            aria-expanded={expanded}
+            onClick={() => setExpanded((current) => !current)}
+          >
+            {expanded ? "Collapse" : "Expand"}
+          </button>
+        </div>
       </header>
 
-      <div className="p-4 sm:p-6">
+      <div
+        aria-hidden={!expanded}
+        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out ${expanded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+        inert={!expanded}
+      >
+        <div className="min-h-0 overflow-hidden">
+          <div className={`p-4 transition-transform duration-300 ease-out sm:p-6 ${expanded ? "translate-y-0" : "-translate-y-2"}`} id={contentId}>
         {error && (
           <p
             className="mb-4 border-2 border-ink bg-[#ffe4df] p-3 font-bold text-danger"
@@ -216,14 +239,20 @@ export function AdminSubject({
         <div className="grid gap-3">
           {market.topics.map((topic) => (
             <div
-              className="grid grid-cols-[minmax(0,1fr)_minmax(220px,.8fr)_auto] items-center gap-4 border-2 border-ink bg-paper p-4 shadow-[3px_3px_0_#111] max-md:grid-cols-1"
+              className={`relative grid grid-cols-[minmax(0,1fr)_minmax(220px,.8fr)_auto] items-center gap-4 overflow-hidden border-2 border-ink bg-[#fffdf1] p-4 shadow-[3px_3px_0_#111] max-md:grid-cols-1 ${
+                topic.tier === "high"
+                  ? "pt-6 before:absolute before:inset-x-0 before:top-0 before:h-2 before:border-b-2 before:border-ink before:bg-[#e7e0ff]"
+                  : ""
+              }`}
               key={topic.id}
             >
               <div>
-                <strong className="block text-lg">{topic.title}</strong>
-                <span className="text-sm text-ink-soft">
+                <span className="mb-2 inline-flex border border-ink bg-white px-2 py-0.5 font-mono text-[10px] font-black uppercase tracking-wide text-ink">
                   {topic.tier === "high" ? "Specific question" : "Topic"}
                 </span>
+                <h3 className="m-0 text-xl font-black leading-tight">
+                  {topic.title}
+                </h3>
               </div>
 
               <PoolDistribution
@@ -371,6 +400,8 @@ export function AdminSubject({
             </button>
           </div>
         )}
+          </div>
+        </div>
       </div>
     </article>
   );

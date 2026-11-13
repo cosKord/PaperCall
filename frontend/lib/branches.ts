@@ -1,3 +1,5 @@
+export const BRANCHES = ["AIDS", "COMP", "CCE", "IT", "EXTC", "MECH"] as const;
+
 export function displayName(email: string) {
   const localPart = email.split("@")[0] || "Player";
   return localPart

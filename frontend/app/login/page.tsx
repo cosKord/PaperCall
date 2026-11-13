@@ -11,9 +11,9 @@ import { PiixButton } from "@/components/piixpal";
 import { TapedExamPaper } from "@/components/taped-exam-paper";
 import { getSupabaseBrowserClient } from "@/lib/supabase-browser";
 import { apiFetch } from "@/lib/api-client";
-import { useBranches } from "@/lib/use-branches";
+import { clearMeCache, loadMe } from "@/lib/use-me";
+import { BRANCHES } from "@/lib/branches";
 import { minecraftBold } from "@/lib/fonts";
-import type { Me } from "@/types/api";
 
 type Step = "account" | "branch" | "admin";
 type SessionExchangeResponse = { ok: true; needs_branch: boolean };
@@ -25,7 +25,7 @@ const actionClass =
   "inline-flex min-h-12 items-center justify-center gap-2.5 border-2 border-ink bg-acid px-[18px] py-[13px] font-extrabold text-ink shadow-[4px_4px_0_#111] transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50";
 
 export default function LoginPage() {
-  const { branches, loaded: branchesLoaded } = useBranches();
+  const branches = BRANCHES;
   const router = useRouter();
   const oauthHandled = useRef(false);
   const [step, setStep] = useState<Step>("account");
@@ -62,7 +62,8 @@ export default function LoginPage() {
   useEffect(() => {
     let active = true;
 
-    void apiFetch<Me>("/api/me")
+    clearMeCache();
+    void loadMe(true)
       .then(() => {
         if (active) router.replace("/rooms");
       })
@@ -89,7 +90,8 @@ export default function LoginPage() {
 
     await getSupabaseBrowserClient()?.auth.signOut({ scope: "local" });
     setPendingAccessToken(null);
-    const user = await apiFetch<Me>("/api/me");
+    clearMeCache();
+    const user = await loadMe(true);
     if (user.role === "admin" && !user.admin_verified) setStep("admin");
     else router.replace("/rooms");
   }, [router]);
@@ -182,6 +184,7 @@ export default function LoginPage() {
         method: "POST",
         body: JSON.stringify({ code: adminCode }),
       });
+      clearMeCache();
       router.replace("/rooms");
     } catch (authError) {
       setError(authError instanceof Error ? authError.message : "Could not verify admin access");
@@ -227,7 +230,7 @@ export default function LoginPage() {
             className="relative z-10 inline-flex items-center gap-2.5 text-[1.08rem] font-black no-underline"
             href="/"
           >
-            <Image className="size-9 border-2 border-ink bg-white shadow-[2px_2px_0_#111]" src="/images/papercall-logo.png" alt="" width={36} height={36} priority />
+            <Image className="size-9 border-2 border-ink bg-white shadow-[2px_2px_0_#111]" src="/images/papercall-logo.png" alt="" width={36} height={36} unoptimized priority />
             <BrandName />
           </Link>
 
@@ -236,7 +239,7 @@ export default function LoginPage() {
             <button className="mb-12 flex items-center gap-2 border-0 bg-transparent p-0 font-bold text-ink-soft" onClick={goBack}>
               <ArrowLeft /> Back
             </button>
-            <h1 className="mb-3 text-[clamp(2.5rem,5vw,4.2rem)] font-black leading-[.9] tracking-tight">{heading}</h1>
+            <h1 className="mb-3 text-[clamp(1.5rem,14.5cqw,4.2rem)] font-black leading-[.9] tracking-tight">{heading}</h1>
             <p className="max-w-[43ch] leading-7 text-ink-soft">{copy}</p>
 
             {step === "account" && (
@@ -253,18 +256,13 @@ export default function LoginPage() {
                     className={controlClass}
                     value={branch}
                     onChange={(event) => setBranch(event.target.value)}
-                    disabled={!branchesLoaded || branches.length === 0}
                     required
                   >
                     <option value="">Choose branch</option>
                     {branches.map((item) => <option value={item} key={item}>{item}</option>)}
                   </select>
                 </label>
-                {!branchesLoaded && <p className="m-0 text-sm text-ink-soft">Loading branches…</p>}
-                {branchesLoaded && branches.length === 0 && (
-                  <p className="m-0 text-sm text-danger">No branches are available. Ask an admin to add one.</p>
-                )}
-                <button className={actionClass} disabled={busy || !branchesLoaded || branches.length === 0}>
+                <button className={actionClass} disabled={busy || !branch}>
                   {busy ? "Creating account…" : <>Finish sign up <ArrowRight /></>}
                 </button>
               </form>
@@ -309,7 +307,7 @@ export default function LoginPage() {
           </div>
           <div className="pointer-events-none absolute left-[50%] top-[53%] z-10 w-[min(90%,480px)] rotate-1 border-2 border-ink bg-surface p-[30px] text-ink shadow-[7px_7px_0_#111]">
             <span className="text-xs font-extrabold uppercase text-ink-soft">COA · Midsem</span>
-            <strong className="my-8 block text-[2.2rem] font-black leading-tight">Booth&apos;s algorithm</strong>
+            <h3 className="my-8 text-[2.2rem] font-black leading-tight">Booth&apos;s algorithm</h3>
             <div className="flex justify-between border-t-2 border-ink pt-[18px]">
               <b className="border-2 border-ink bg-gradient-to-r from-[#3685ff] to-[#54f0b3] px-4 py-2">HIT</b>
               <i className="not-italic font-black">65 pts</i>
@@ -317,7 +315,7 @@ export default function LoginPage() {
           </div>
           <div className="pointer-events-none absolute left-[12%] top-[68%] z-10 w-[min(76%,360px)] -rotate-2 border-2 border-ink bg-surface p-6 text-ink shadow-[7px_7px_0_#111]">
             <span className="text-[10px] font-extrabold uppercase tracking-wide text-ink-soft">DAM · Midsem</span>
-            <strong className="my-6 block text-[1.8rem] font-black leading-tight">Will walking-man show up?</strong>
+            <h3 className="my-6 text-[1.8rem] font-black leading-tight">Will walking-man show up?</h3>
             <div className="flex justify-between border-t-2 border-ink pt-4">
               <b className="border-2 border-ink bg-gradient-to-r from-[#ff9b32] to-[#ef45b5] px-4 py-2">MISS</b>
               <i className="not-italic font-black">40 pts</i>

@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
 import { badRequest, prisma, sha256 } from "./lib.js";
+import { invalidateLeaderboardCache } from "./views.js";
 
 function stableStringify(value) {
   if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
@@ -77,7 +78,7 @@ export async function previewSettlement(adminId, marketId, outcomes) {
 }
 
 export async function confirmSettlement(adminId, marketId, digest) {
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const market = await tx.market.findUnique({ where: { id: marketId } });
     if (!market) throw badRequest("Market not found");
     if (market.status === "settled") {
@@ -121,4 +122,6 @@ export async function confirmSettlement(adminId, marketId, digest) {
     await tx.auditLog.create({ data: { actorId: adminId, action: "settle", detail: { market_id: marketId, digest, payout_total: payoutTotal }, createdAt: now } });
     return { payout_total: payoutTotal, status: "settled" };
   }, { isolationLevel: "Serializable" });
+  invalidateLeaderboardCache(marketId);
+  return result;
 }

@@ -36,9 +36,9 @@ export function SiteFooter() {
           Back to top ↑
         </Link>
       </div>
-      <div aria-hidden="true" className="mt-12 overflow-hidden max-sm:mt-9 [mask-image:linear-gradient(to_bottom,#000_60%,transparent_100%)]">
+      <div aria-hidden="true" className="mt-12 overflow-hidden [container-type:inline-size] max-sm:mt-9 [mask-image:linear-gradient(to_bottom,#000_60%,transparent_100%)]">
         <p
-          className={`${minecraftBold.className} m-0 whitespace-nowrap pb-[.12em] text-center text-[clamp(3.4rem,14.6vw,18rem)] leading-[1.05] tracking-[-.06em] text-[#e8e5dc]`}
+          className={`${minecraftBold.className} m-0 whitespace-nowrap pb-[.12em] text-center text-[clamp(2rem,12.5cqw,12rem)] leading-[1.05] tracking-[-.03em] text-[#e8e5dc]`}
           suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: '<piix-text effect="reveal" palette="candy" pixel="3">PAPERCALL</piix-text>' }}
         />

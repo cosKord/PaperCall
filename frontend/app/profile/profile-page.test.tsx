@@ -16,7 +16,7 @@ vi.mock("@/lib/api-client", async (importOriginal) => ({
 }));
 
 const apiMock = vi.mocked(apiFetch);
-const me = { id: 2, email: "alice@somaiya.edu", role: "player", branch: "CSE", balance: 115, admin_verified: false };
+const me = { id: 2, email: "alice@somaiya.edu", role: "player", branch: "COMP", balance: 115, admin_verified: false };
 
 describe("ProfilePage", () => {
   beforeEach(() => {
@@ -25,7 +25,7 @@ describe("ProfilePage", () => {
     apiMock.mockImplementation(async (path) => {
       if (path === "/api/me") return me;
       if (path === "/api/profile") return {
-        user: { id: 2, email: "alice@somaiya.edu", username: "alice", full_name: "Alice Example", academic_year: "SY", branch: "CSE", balance: 115 },
+        user: { id: 2, email: "alice@somaiya.edu", username: "alice", full_name: "Alice Example", academic_year: "SY", branch: "COMP", balance: 115 },
         score: -8,
         rank: 3,
         prediction_count: 2,
@@ -45,7 +45,7 @@ describe("ProfilePage", () => {
   it("renders API-provided identity, rank, score, and settled history", async () => {
     render(<ProfilePage />);
     expect(await screen.findByText("alice@somaiya.edu")).toBeInTheDocument();
-    expect(screen.getByText("CSE")).toBeInTheDocument();
+    expect(screen.getByText("COMP")).toBeInTheDocument();
     expect(screen.getByText("115 pts")).toBeInTheDocument();
     expect(screen.getByText("#3")).toBeInTheDocument();
     expect(screen.getByText("-8 pts")).toBeInTheDocument();

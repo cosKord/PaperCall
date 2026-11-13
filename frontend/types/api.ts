@@ -19,6 +19,9 @@ export interface BetReceipt {
   id: number;
   receipt_time: string;
   balance: number;
+  market_id: number;
+  topic_id: number;
+  pool: Record<BetSide, number>;
 }
 
 export interface WelcomeGrantResponse {
@@ -69,9 +72,23 @@ export interface MarketDetail {
 }
 
 export interface LeaderboardRow {
+  user_id: number;
   name: string;
   score: number;
   is_you: boolean;
+}
+
+export interface PublicProfileResponse {
+  user: {
+    username: string;
+    full_name: string | null;
+    branch: string | null;
+    xp: number;
+  };
+  score: number;
+  rank: number;
+  prediction_count: number;
+  success_rate: number;
 }
 
 export interface SettlementPayout {

@@ -12,9 +12,8 @@ import {
 } from "./auth.js";
 import { addTopic, claimWelcomeGrant, createMarket, deleteDraftMarket, lockMarket, placeBet, publishMarket } from "./markets.js";
 import { attachPaper, confirmSettlement, previewSettlement } from "./settlement.js";
-import { createBranch, deleteBranch, renameBranch } from "./branches.js";
-import { leaderboard, marketView, marketViews, profileView } from "./views.js";
-import { AppError, badRequest, balance, loadBranches, lockWallet, notFound, prisma, secureToken, sha256 } from "./lib.js";
+import { leaderboard, marketViews, profileView, publicProfileView } from "./views.js";
+import { AppError, BRANCHES, badRequest, balance, lockWallet, notFound, prisma, secureToken, sha256 } from "./lib.js";
 
 const pilotMode = process.env.PILOT_MODE === "1";
 const app = Fastify({ logger: true, bodyLimit: 12 * 1024 * 1024 });
@@ -105,19 +104,11 @@ const marketInput = z.object({
   min_stake: z.number().int().default(1),
   away_min_stake: z.number().int().default(10),
 });
-const branchInput = z.object({
-  name: z.string().trim().min(2).max(40).regex(/^[A-Za-z0-9][A-Za-z0-9 _-]*$/),
-});
-
 app.get("/", async () => ({ name: "ExamsMinigame API", ok: true }));
 
 app.get("/api/time", async () => ({
   now: new Date().toISOString(),
 }));
-
-app.get("/api/branches", async () => {
-  return loadBranches();
-});
 
 app.post("/api/auth/supabase-session", async (request, reply) => {
   configureProduction(pilotMode);
@@ -148,7 +139,11 @@ app.post("/api/auth/logout", async (request, reply) => {
   return { ok: true };
 });
 
-app.get("/api/me", async (request) => {
+app.get("/api/me", async (request, reply) => {
+  reply.header("Cache-Control", "private, no-cache");
+  reply.header("CDN-Cache-Control", "no-store");
+  reply.header("Vercel-CDN-Cache-Control", "no-store");
+  reply.header("Vary", "Cookie");
   const session = await currentSession(request);
   return {
     id: session.user.id, email: session.user.email,
@@ -167,8 +162,7 @@ app.patch("/api/profile", async (request) => {
   const body = parse(profileInput, request.body);
   const branch = body.branch.trim().toUpperCase();
   const username = body.username.trim();
-  const availableBranches = await loadBranches();
-  if (!availableBranches.includes(branch)) throw badRequest("Choose a valid branch");
+  if (!BRANCHES.includes(branch)) throw badRequest("Choose a valid branch");
   if (session.user.branch && branch !== session.user.branch.trim().toUpperCase()) {
     throw badRequest("Your branch is locked after selection. Ask an admin to change it.");
   }
@@ -209,8 +203,6 @@ app.get("/api/markets", async (request) => {
   }));
 });
 
-app.get("/api/markets/:marketId", async (request) => marketView((await currentSession(request)).user, integerParam(request, "marketId")));
-
 app.post("/api/welcome-grant/claim", async (request) => {
   requireCsrf(request);
   const session = await currentSession(request);
@@ -230,10 +222,16 @@ app.get("/api/leaderboard", async (request) => {
   const marketId = request.query?.market_id ? Number(request.query.market_id) : null;
   const rows = await leaderboard(prisma, request.query?.scope || "season", marketId);
   return rows.map(({ userId, name, score }) => ({
+    user_id: userId,
     name,
     score,
     is_you: userId === session.userId,
   }));
+});
+
+app.get("/api/users/:userId/profile", async (request) => {
+  await currentSession(request);
+  return publicProfileView(integerParam(request, "userId"));
 });
 
 app.post("/api/admin/markets", async (request) => {
@@ -246,28 +244,6 @@ app.delete("/api/admin/markets/:marketId", async (request) => {
   requireCsrf(request);
   const admin = await requireAdmin(request);
   return deleteDraftMarket(admin.userId, integerParam(request, "marketId"));
-});
-
-app.post("/api/admin/branches", async (request) => {
-  requireCsrf(request);
-  const admin = await requireAdmin(request);
-  const { name } = parse(branchInput, request.body);
-  return { name: await createBranch(admin.userId, name) };
-});
-
-app.patch("/api/admin/branches/:branch", async (request) => {
-  requireCsrf(request);
-  const admin = await requireAdmin(request);
-  const { name } = parse(branchInput, request.body);
-  return {
-    name: await renameBranch(admin.userId, request.params.branch, name),
-  };
-});
-
-app.delete("/api/admin/branches/:branch", async (request) => {
-  requireCsrf(request);
-  const admin = await requireAdmin(request);
-  return deleteBranch(admin.userId, request.params.branch);
 });
 
 app.post("/api/admin/markets/:marketId/topics", async (request) => {

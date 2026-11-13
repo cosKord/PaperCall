@@ -1,7 +1,7 @@
-import { badRequest, balance, loadBranches, lockWallet, marketPhase, prisma } from "./lib.js";
+import { BRANCHES, badRequest, balance, lockWallet, marketPhase, prisma } from "./lib.js";
+import { invalidateMarketPoolCache } from "./views.js";
 
 export async function createMarket(adminId, body) {
-  const availableBranches = await loadBranches();
   const subject = String(body.subject || "").trim();
   const startsAt = new Date(body.starts_at);
   const endsAt = new Date(body.ends_at);
@@ -12,7 +12,7 @@ export async function createMarket(adminId, body) {
   if (!subject || !["midsem", "endsem", "other"].includes(body.exam_type) || Number.isNaN(startsAt.valueOf()) || Number.isNaN(endsAt.valueOf()) || endsAt <= startsAt || !homeBranches.length) {
     throw badRequest("Invalid market details");
   }
-  if (homeBranches.some((branch) => !availableBranches.includes(branch) || !branchStarts[branch])) {
+  if (homeBranches.some((branch) => !BRANCHES.includes(branch) || !branchStarts[branch])) {
     throw badRequest("Every home branch needs an exam schedule");
   }
   const schedules = Object.entries(branchStarts).map(([branch, value]) => ({ branch: branch.trim().toUpperCase(), startsAt: new Date(value) }));
@@ -119,7 +119,7 @@ export async function claimWelcomeGrant(userId) {
 
 export async function placeBet(userId, topicId, side, stake) {
   if (!Number.isInteger(stake) || stake <= 0 || !["hit", "miss"].includes(side)) throw badRequest("Choose hit/miss and a positive whole-point stake");
-  return prisma.$transaction(async (tx) => {
+  const receipt = await prisma.$transaction(async (tx) => {
     await lockWallet(tx, userId);
     const [user, topic] = await Promise.all([
       tx.user.findUnique({ where: { id: userId } }),
@@ -139,6 +139,22 @@ export async function placeBet(userId, topicId, side, stake) {
     if (stake < minimum || stake > available) throw badRequest(`Stake must be between ${minimum} and ${available} points`);
     const bet = await tx.bet.create({ data: { userId, topicId, side, stake } });
     await tx.ledger.create({ data: { userId, marketId: market.id, betId: bet.id, amount: -stake, reason: "bet", createdAt: now } });
-    return { id: bet.id, receipt_time: now.toISOString(), balance: await balance(tx, userId) };
+    const totals = await tx.bet.groupBy({
+      by: ["side"],
+      where: { topicId },
+      _sum: { stake: true },
+    });
+    const pool = { hit: 0, miss: 0 };
+    for (const total of totals) pool[total.side] = total._sum.stake ?? 0;
+    return {
+      id: bet.id,
+      receipt_time: now.toISOString(),
+      balance: await balance(tx, userId),
+      market_id: market.id,
+      topic_id: topicId,
+      pool,
+    };
   }, { isolationLevel: "ReadCommitted" });
+  invalidateMarketPoolCache(receipt.market_id);
+  return receipt;
 }

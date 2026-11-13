@@ -3,13 +3,7 @@ import { PrismaClient } from "@prisma/client";
 
 export const prisma = new PrismaClient();
 
-export async function loadBranches(db = prisma) {
-  const rows = await db.branch.findMany({
-    select: { name: true },
-    orderBy: { name: "asc" },
-  });
-  return rows.map((branch) => branch.name);
-}
+export const BRANCHES = Object.freeze(["AIDS", "COMP", "CCE", "IT", "EXTC", "MECH"]);
 
 export class AppError extends Error {
   constructor(statusCode, message) {

@@ -5,7 +5,7 @@ import { FormEvent, useState } from "react";
 import { Plus } from "@/components/icons";
 import { PiixButton } from "@/components/piixpal";
 import { apiFetch } from "@/lib/api-client";
-import { useBranches } from "@/lib/use-branches";
+import { BRANCHES } from "@/lib/branches";
 
 const inputClass =
   "mt-1.5 min-h-11 w-full border-2 border-ink bg-white px-3 py-2.5 outline-none focus:ring-3 focus:ring-violet/30";
@@ -17,7 +17,7 @@ export function SubjectForm({
   defaultBranch?: string;
   onCreated: () => Promise<void>;
 }) {
-  const { branches, loaded } = useBranches();
+  const branches = BRANCHES;
   const [open, setOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -63,11 +63,10 @@ export function SubjectForm({
     return (
       <PiixButton
         className="mt-8 inline-flex items-center gap-2 font-extrabold"
-        disabled={!loaded || branches.length === 0}
         onClick={() => setOpen(true)}
         type="button"
       >
-        <Plus /> {loaded ? "Add a subject" : "Loading branches…"}
+        <Plus /> Add a subject
       </PiixButton>
     );
   }

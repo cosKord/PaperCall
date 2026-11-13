@@ -35,7 +35,6 @@ describe("RoomsPage", () => {
     guardedUser = player;
     apiMock.mockReset();
     apiMock.mockImplementation(async (path) => {
-      if (path === "/api/branches") return ["IT", "CSE", "AIDS", "CSBS", "MECH", "CCE"];
       if (String(path).startsWith("/api/leaderboard")) return [];
       return [];
     });
@@ -44,7 +43,7 @@ describe("RoomsPage", () => {
   it("shows all branch rooms to a player", async () => {
     render(<RoomsPage />);
     expect(screen.getByRole("heading", { name: /hi, alice/i })).toBeInTheDocument();
-    for (const branch of ["IT", "CSE", "AIDS", "CSBS", "MECH", "CCE"]) {
+    for (const branch of ["AIDS", "COMP", "CCE", "IT", "EXTC", "MECH"]) {
       expect(await screen.findByRole("link", { name: new RegExp(`open ${branch} room`, "i") })).toBeInTheDocument();
     }
   });
@@ -53,7 +52,6 @@ describe("RoomsPage", () => {
     guardedUser = admin;
     apiMock.mockImplementation(async (path) => {
       if (path === "/api/admin/users") return [{ id: 2, email: "alice@somaiya.edu", username: "alice", branch: "IT", active: true, created_at: "2026-11-01T10:00:00+00:00" }];
-      if (path === "/api/branches") return ["IT"];
       if (String(path).startsWith("/api/leaderboard")) return [];
       if (path === "/api/admin/users/2/profile") return profile;
       return { ok: true };
@@ -75,7 +73,6 @@ describe("RoomsPage", () => {
     guardedUser = admin;
     apiMock.mockImplementation(async (path) => {
       if (path === "/api/admin/users") return [{ id: 2, email: "alice@somaiya.edu", username: "alice", branch: "IT", active: true, created_at: "2026-11-01T10:00:00+00:00" }];
-      if (path === "/api/branches") return ["IT"];
       if (String(path).startsWith("/api/leaderboard")) return [];
       if (path === "/api/admin/users/2/profile") return profile;
       return { balance: 105 };
@@ -98,7 +95,7 @@ describe("RoomsPage", () => {
     guardedUser = admin;
     apiMock.mockImplementation(async (path) => path === "/api/admin/users"
       ? [{ id: 2, email: "alice@somaiya.edu", username: "alice", branch: "IT", active: true, created_at: "2026-11-01T10:00:00+00:00" }]
-      : path === "/api/branches" ? ["IT"] : String(path).startsWith("/api/leaderboard") ? [] : { ok: true });
+      : String(path).startsWith("/api/leaderboard") ? [] : { ok: true });
     vi.spyOn(window, "confirm").mockReturnValue(true);
     render(<RoomsPage />);
 

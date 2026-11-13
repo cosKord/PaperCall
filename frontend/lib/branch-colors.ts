@@ -1,12 +1,12 @@
 const palette = ["#4285ff", "#16b989", "#f05a50", "#9254df", "#3977a8", "#f2a323"] as const;
 
 const branchPalette: Record<string, number> = {
-  IT: 0,
-  CSE: 1,
-  AIDS: 2,
-  CSBS: 3,
-  MECH: 4,
-  CCE: 5,
+  AIDS: 0,
+  COMP: 1,
+  CCE: 2,
+  IT: 3,
+  EXTC: 4,
+  MECH: 5,
 };
 
 export function branchHighlight(branch: string, index = 0) {

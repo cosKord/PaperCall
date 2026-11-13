@@ -17,10 +17,6 @@ vi.mock("@/lib/supabase-browser", () => ({
   }),
 }));
 
-vi.mock("@/lib/use-branches", () => ({
-  useBranches: () => ({ branches: ["CSE"], loaded: true, refresh: vi.fn() }),
-}));
-
 describe("LoginPage", () => {
   beforeEach(() => {
     push.mockReset();

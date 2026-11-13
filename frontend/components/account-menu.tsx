@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { apiFetch } from "@/lib/api-client";
+import { clearMeCache } from "@/lib/use-me";
 import { PiixButton } from "@/components/piixpal";
 import { RankIcon, rankName } from "@/components/rank-icons";
 import { minecraftBold } from "@/lib/fonts";
@@ -35,6 +36,7 @@ export function AccountMenu({ username, xp = 0 }: { username: string; xp?: numbe
     setSigningOut(true);
     try {
       await apiFetch("/api/auth/logout", { method: "POST" });
+      clearMeCache();
       router.replace("/login");
     } finally {
       setSigningOut(false);
